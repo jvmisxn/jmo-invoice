@@ -55,14 +55,14 @@
 
             <div class="sidebar-content">
                 <!-- Tabs -->
-                <div class="tabs">
-                    <button type="button" class="tab active" onclick="switchTab('basic')">Details</button>
-                    <button type="button" class="tab" onclick="switchTab('details')">Schedule</button>
-                    <button type="button" class="tab" onclick="switchTab('expenses')">Expenses</button>
+                <div class="tabs" role="tablist" aria-label="Invoice sections">
+                    <button type="button" class="tab active" id="tab-btn-basic" role="tab" aria-selected="true" aria-controls="tab-basic" onclick="switchTab('basic', this)">Details</button>
+                    <button type="button" class="tab" id="tab-btn-details" role="tab" aria-selected="false" aria-controls="tab-details" tabindex="-1" onclick="switchTab('details', this)">Schedule</button>
+                    <button type="button" class="tab" id="tab-btn-expenses" role="tab" aria-selected="false" aria-controls="tab-expenses" tabindex="-1" onclick="switchTab('expenses', this)">Expenses</button>
                 </div>
 
                 <!-- Tab: Basic Info -->
-                <div id="tab-basic" class="tab-content active">
+                <div id="tab-basic" class="tab-content active" role="tabpanel" aria-labelledby="tab-btn-basic">
                     <div class="form-section">
                         <div class="section-header">
                             <span class="section-icon">👤</span>
@@ -214,7 +214,7 @@
                 </div>
 
                 <!-- Tab: Daily Details -->
-                <div id="tab-details" class="tab-content">
+                <div id="tab-details" class="tab-content" role="tabpanel" aria-labelledby="tab-btn-details" hidden>
                     <!-- Date Range Auto-Fill -->
                     <div class="form-section">
                         <div class="section-header">
@@ -275,7 +275,7 @@
                 </div>
 
                 <!-- Tab: Expenses -->
-                <div id="tab-expenses" class="tab-content">
+                <div id="tab-expenses" class="tab-content" role="tabpanel" aria-labelledby="tab-btn-expenses" hidden>
                     <div class="form-section">
                         <div class="section-header">
                             <span class="section-icon">🚗</span>

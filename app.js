@@ -40,6 +40,23 @@ document.addEventListener('DOMContentLoaded', function() {
             document.documentElement.setAttribute('data-theme', e.matches ? 'dark' : 'light');
         }
     });
+
+    // Keyboard navigation for tabs (Arrow keys, Home/End)
+    const tabs = Array.from(document.querySelectorAll('.tab[role="tab"]'));
+    tabs.forEach((tab, index) => {
+        tab.addEventListener('keydown', (e) => {
+            let nextIndex = index;
+            if (e.key === 'ArrowRight') nextIndex = (index + 1) % tabs.length;
+            if (e.key === 'ArrowLeft') nextIndex = (index - 1 + tabs.length) % tabs.length;
+            if (e.key === 'Home') nextIndex = 0;
+            if (e.key === 'End') nextIndex = tabs.length - 1;
+            if (nextIndex !== index) {
+                e.preventDefault();
+                tabs[nextIndex].click();
+                tabs[nextIndex].focus();
+            }
+        });
+    });
 });
 
 // ========== UTILITIES ==========
@@ -130,12 +147,30 @@ function togglePayTypeFields() {
 }
 
 // ========== TAB MANAGEMENT ==========
-function switchTab(tabName) {
-    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-    document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+function switchTab(tabName, tabButton) {
+    document.querySelectorAll('.tab').forEach(t => {
+        t.classList.remove('active');
+        t.setAttribute('aria-selected', 'false');
+        t.setAttribute('tabindex', '-1');
+    });
 
-    event.target.classList.add('active');
-    document.getElementById('tab-' + tabName).classList.add('active');
+    document.querySelectorAll('.tab-content').forEach(t => {
+        t.classList.remove('active');
+        t.hidden = true;
+    });
+
+    const activeButton = tabButton || document.querySelector(`.tab[aria-controls="tab-${tabName}"]`);
+    if (activeButton) {
+        activeButton.classList.add('active');
+        activeButton.setAttribute('aria-selected', 'true');
+        activeButton.setAttribute('tabindex', '0');
+    }
+
+    const activePanel = document.getElementById('tab-' + tabName);
+    if (activePanel) {
+        activePanel.classList.add('active');
+        activePanel.hidden = false;
+    }
 }
 
 // ========== DAILY ENTRIES ==========
