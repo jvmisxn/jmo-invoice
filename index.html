@@ -19,7 +19,7 @@
                     <h1>Invoice Pro</h1>
                     <p>Professional invoicing made simple</p>
                 </div>
-                <button class="theme-toggle" onclick="toggleTheme()" title="Toggle dark mode">
+                <button class="theme-toggle" id="themeToggleBtn" title="Toggle dark mode">
                     <svg class="moon-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
                     <svg class="sun-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
                 </button>
@@ -27,38 +27,38 @@
 
             <!-- Action Bar -->
             <div class="action-bar">
-                <button class="btn btn-primary" onclick="updatePreview()">
+                <button class="btn btn-primary" id="updatePreviewBtn">
                     <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
                     Update
                 </button>
-                <button class="btn btn-success" onclick="printInvoice()">
+                <button class="btn btn-success" id="printBtn">
                     <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                     Print / PDF
                 </button>
-                <button class="btn btn-secondary" onclick="saveToFile()">
+                <button class="btn btn-secondary" id="saveBtn">
                     <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/></svg>
                     Save
                 </button>
-                <button class="btn btn-secondary" onclick="loadFromFile()">
+                <button class="btn btn-secondary" id="loadBtn">
                     <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
                     Load
                 </button>
-                <button class="btn btn-secondary" onclick="exportCSV()" title="Export to CSV">
+                <button class="btn btn-secondary" id="exportCsvBtn" title="Export to CSV">
                     <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                     CSV
                 </button>
-                <button class="btn btn-ghost" onclick="clearForm()" title="Clear all">
+                <button class="btn btn-ghost" id="clearBtn" title="Clear all">
                     <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
                 </button>
             </div>
-            <input type="file" id="fileInput" accept=".json" style="display: none;" onchange="handleFileLoad(event)">
+            <input type="file" id="fileInput" class="is-hidden" accept=".json">
 
             <div class="sidebar-content">
                 <!-- Tabs -->
                 <div class="tabs" role="tablist" aria-label="Invoice sections">
-                    <button type="button" class="tab active" id="tab-btn-basic" role="tab" aria-selected="true" aria-controls="tab-basic" onclick="switchTab('basic', this)">Details</button>
-                    <button type="button" class="tab" id="tab-btn-details" role="tab" aria-selected="false" aria-controls="tab-details" tabindex="-1" onclick="switchTab('details', this)">Schedule</button>
-                    <button type="button" class="tab" id="tab-btn-expenses" role="tab" aria-selected="false" aria-controls="tab-expenses" tabindex="-1" onclick="switchTab('expenses', this)">Expenses</button>
+                    <button type="button" class="tab active" id="tab-btn-basic" role="tab" aria-selected="true" aria-controls="tab-basic" data-tab="basic">Details</button>
+                    <button type="button" class="tab" id="tab-btn-details" role="tab" aria-selected="false" aria-controls="tab-details" tabindex="-1" data-tab="details">Schedule</button>
+                    <button type="button" class="tab" id="tab-btn-expenses" role="tab" aria-selected="false" aria-controls="tab-expenses" tabindex="-1" data-tab="expenses">Expenses</button>
                 </div>
 
                 <!-- Tab: Basic Info -->
@@ -160,7 +160,7 @@
                         </div>
                         <div class="form-group">
                             <label for="payType">Pay Type</label>
-                            <select id="payType" onchange="togglePayTypeFields()" aria-label="Payment type">
+                            <select id="payType" aria-label="Payment type">
                                 <option value="daily">Daily Rate</option>
                                 <option value="hourly">Hourly Rate</option>
                                 <option value="fixed">Fixed/Flat Fee</option>
@@ -178,7 +178,7 @@
                                 </div>
                             </div>
                         </div>
-                        <div id="hourlyRateFields" style="display: none;">
+                        <div id="hourlyRateFields" class="is-hidden">
                             <div class="form-row">
                                 <div class="form-group">
                                     <label for="hourlyRate">Hourly Rate ($)</label>
@@ -190,7 +190,7 @@
                                 </div>
                             </div>
                         </div>
-                        <div id="fixedRateFields" style="display: none;">
+                        <div id="fixedRateFields" class="is-hidden">
                             <div class="form-row">
                                 <div class="form-group">
                                     <label for="fixedAmount">Fixed Amount ($)</label>
@@ -221,19 +221,19 @@
                             <span class="section-icon">⚡</span>
                             <h3>Quick Fill Date Range</h3>
                         </div>
-                        <div class="info-card" style="margin-bottom: 16px;">
+                        <div class="info-card">
                             <div class="form-row">
-                                <div class="form-group" style="margin-bottom: 0;">
+                                <div class="form-group mb-0">
                                     <label>Start Date</label>
                                     <input type="date" id="rangeStartDate" aria-label="Start date for auto-fill">
                                 </div>
-                                <div class="form-group" style="margin-bottom: 0;">
+                                <div class="form-group mb-0">
                                     <label>End Date</label>
                                     <input type="date" id="rangeEndDate" aria-label="End date for auto-fill">
                                 </div>
                             </div>
-                            <div class="form-row" style="margin-top: 12px;">
-                                <div class="form-group" style="margin-bottom: 0;">
+                            <div class="form-row mt-12">
+                                <div class="form-group mb-0">
                                     <label>Day Type</label>
                                     <select id="rangeDayType" aria-label="Type of days to generate">
                                         <option value="Work">Work Days</option>
@@ -241,7 +241,7 @@
                                         <option value="Mixed">Travel + Work + Travel</option>
                                     </select>
                                 </div>
-                                <div class="form-group" style="margin-bottom: 0;">
+                                <div class="form-group mb-0">
                                     <label>Include Weekends?</label>
                                     <select id="rangeWeekends" aria-label="Include weekends">
                                         <option value="no">No (Mon-Fri only)</option>
@@ -249,8 +249,8 @@
                                     </select>
                                 </div>
                             </div>
-                            <div style="margin-top: 12px;">
-                                <button class="btn btn-primary btn-sm" onclick="generateDateRange()" style="width: 100%;">
+                            <div class="mt-12">
+                                <button class="btn btn-primary btn-sm w-full" id="generateDateRangeBtn">
                                     <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
                                     Generate Days
                                 </button>
@@ -263,11 +263,11 @@
                             <span class="section-icon">📅</span>
                             <h3>Daily Activity Log</h3>
                         </div>
-                        <p class="text-muted" style="font-size: 12px; margin-bottom: 16px;">
+                        <p class="text-muted form-note">
                             Add each work or travel day. Per diem eligibility and totals are calculated automatically.
                         </p>
                         <div id="dailyEntries"></div>
-                        <button class="add-entry-btn" onclick="addDailyEntry()" aria-label="Add a new day entry">
+                        <button class="add-entry-btn" id="addDailyEntryBtn" aria-label="Add a new day entry">
                             <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
                             Add Day
                         </button>
@@ -282,7 +282,7 @@
                             <h3>Mileage Log</h3>
                         </div>
                         <div id="mileageEntries"></div>
-                        <button class="add-entry-btn" onclick="addMileageEntry()">
+                        <button class="add-entry-btn" id="addMileageEntryBtn">
                             <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
                             Add Mileage Entry
                         </button>
@@ -293,7 +293,7 @@
                             <span class="section-icon">🏨</span>
                             <h3>Hotel Reimbursements</h3>
                         </div>
-                        <p class="text-muted" style="font-size: 12px; margin-bottom: 16px;">
+                        <p class="text-muted form-note">
                             Travel nights only (outbound + return). Receipts required.
                         </p>
                         <div class="form-row">
@@ -501,8 +501,8 @@
                         </table>
                     </div>
 
-                    <div style="margin-top: 32px;">
-                        <h4 style="font-size: 14px; font-weight: 600; color: var(--gray-700); margin-bottom: 16px;">Mileage Log</h4>
+                    <div class="mt-32">
+                        <h4 class="mileage-log-title">Mileage Log</h4>
                         <table class="detail-sheet-table" id="mileageLogTable">
                             <thead>
                                 <tr>
@@ -514,7 +514,7 @@
                             <tbody id="mileageLogBody">
                             </tbody>
                             <tfoot>
-                                <tr style="font-weight: 600; background: var(--gray-100);">
+                                <tr class="table-total-row">
                                     <td colspan="2">Total Miles</td>
                                     <td class="right" id="mileageLogTotal">0</td>
                                 </tr>

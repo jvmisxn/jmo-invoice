@@ -23,15 +23,52 @@ initTheme();
 
 // ========== INITIALIZATION ==========
 document.addEventListener('DOMContentLoaded', function() {
+    const debouncedLiveTotals = debounce(updateLiveTotals, 150);
+
     document.getElementById('invoiceDate').valueAsDate = new Date();
-    addDailyEntry();
-    addMileageEntry();
+    if (dailyEntries.length === 0) addDailyEntry();
+    if (mileageEntries.length === 0) addMileageEntry();
     updatePreview();
 
-    // Auto-update on input changes
-    document.querySelectorAll('input, textarea, select').forEach(el => {
-        el.addEventListener('change', updateLiveTotals);
-        el.addEventListener('input', debounce(updateLiveTotals, 150));
+    // Primary UI actions
+    document.getElementById('themeToggleBtn')?.addEventListener('click', toggleTheme);
+    document.getElementById('updatePreviewBtn')?.addEventListener('click', updatePreview);
+    document.getElementById('printBtn')?.addEventListener('click', printInvoice);
+    document.getElementById('saveBtn')?.addEventListener('click', saveToFile);
+    document.getElementById('loadBtn')?.addEventListener('click', loadFromFile);
+    document.getElementById('exportCsvBtn')?.addEventListener('click', exportCSV);
+    document.getElementById('clearBtn')?.addEventListener('click', clearForm);
+    document.getElementById('fileInput')?.addEventListener('change', handleFileLoad);
+    document.getElementById('payType')?.addEventListener('change', togglePayTypeFields);
+    document.getElementById('generateDateRangeBtn')?.addEventListener('click', generateDateRange);
+    document.getElementById('addDailyEntryBtn')?.addEventListener('click', addDailyEntry);
+    document.getElementById('addMileageEntryBtn')?.addEventListener('click', addMileageEntry);
+
+    // Tab click handling
+    document.querySelectorAll('.tab[role="tab"]').forEach(tab => {
+        tab.addEventListener('click', () => switchTab(tab.dataset.tab, tab));
+    });
+
+    // Live totals for all fields (including dynamically rendered rows)
+    document.addEventListener('change', (e) => {
+        if (e.target.matches('input, textarea, select')) {
+            updateLiveTotals();
+        }
+    });
+    document.addEventListener('input', (e) => {
+        if (e.target.matches('input, textarea, select')) {
+            debouncedLiveTotals();
+        }
+    });
+
+    // Dynamic row actions (remove buttons)
+    document.getElementById('dailyEntries')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-action="remove-daily"]');
+        if (btn) removeDailyEntry(Number(btn.dataset.id));
+    });
+    document.getElementById('mileageEntries')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-action="remove-mileage"]');
+        if (btn) removeMileageEntry(Number(btn.dataset.id));
     });
 
     // Listen for system theme changes
@@ -72,6 +109,28 @@ function debounce(func, wait) {
     };
 }
 
+function escapeHtml(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function escapeAttr(value) {
+    return escapeHtml(value);
+}
+
+function setMultilineText(element, value) {
+    element.textContent = '';
+    const lines = String(value ?? '').split('\n');
+    lines.forEach((line, idx) => {
+        if (idx > 0) element.appendChild(document.createElement('br'));
+        element.appendChild(document.createTextNode(line));
+    });
+}
+
 function formatDate(dateStr) {
     if (!dateStr) return '-';
     const date = new Date(dateStr + 'T00:00:00');
@@ -90,14 +149,25 @@ function showToast(message, type = 'success') {
     const container = document.getElementById('toastContainer');
     const toast = document.createElement('div');
     toast.className = `toast ${type}`;
-    toast.innerHTML = `
-        <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            ${type === 'success'
-                ? '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>'
-                : '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>'}
-        </svg>
-        <span>${message}</span>
-    `;
+
+    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    icon.setAttribute('width', '20');
+    icon.setAttribute('height', '20');
+    icon.setAttribute('fill', 'none');
+    icon.setAttribute('stroke', 'currentColor');
+    icon.setAttribute('viewBox', '0 0 24 24');
+
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('stroke-linecap', 'round');
+    path.setAttribute('stroke-linejoin', 'round');
+    path.setAttribute('stroke-width', '2');
+    path.setAttribute('d', type === 'success' ? 'M5 13l4 4L19 7' : 'M6 18L18 6M6 6l12 12');
+    icon.appendChild(path);
+
+    const text = document.createElement('span');
+    text.textContent = String(message);
+
+    toast.append(icon, text);
     container.appendChild(toast);
 
     setTimeout(() => {
@@ -176,7 +246,7 @@ function switchTab(tabName, tabButton) {
 // ========== DAILY ENTRIES ==========
 function saveDailyEntriesFromDOM() {
     document.querySelectorAll('#dailyEntries .entry-card').forEach(row => {
-        const id = parseInt(row.dataset.id);
+        const id = parseInt(row.dataset.id, 10);
         const entry = dailyEntries.find(e => e.id === id);
         if (entry) {
             entry.date = row.querySelector('.daily-date')?.value || '';
@@ -289,30 +359,36 @@ function removeDailyEntry(id) {
     updateLiveTotals();
 }
 
-function renderDailyEntries() {
-    const container = document.getElementById('dailyEntries');
-    const payType = document.getElementById('payType')?.value || 'daily';
-    const showHours = payType === 'hourly';
+function trashIconSvg() {
+    return '<svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>';
+}
 
-    container.innerHTML = dailyEntries.map((entry, idx) => `
-        <div class="entry-card" data-id="${entry.id}">
-            <div class="entry-card-header">
-                <div class="entry-card-title">
-                    <span class="entry-badge">${idx + 1}</span>
-                    Day Entry
-                </div>
-                <button class="btn btn-ghost btn-icon" onclick="removeDailyEntry(${entry.id})" title="Remove">
-                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                </button>
+function renderEntryHeader(title, index, action, id) {
+    return `
+        <div class="entry-card-header">
+            <div class="entry-card-title">
+                <span class="entry-badge">${index + 1}</span>
+                ${title}
             </div>
+            <button class="btn btn-ghost btn-icon" type="button" data-action="${action}" data-id="${id}" title="Remove">
+                ${trashIconSvg()}
+            </button>
+        </div>
+    `;
+}
+
+function renderDailyEntryCard(entry, idx, showHours) {
+    return `
+        <div class="entry-card" data-id="${entry.id}">
+            ${renderEntryHeader('Day Entry', idx, 'remove-daily', entry.id)}
             <div class="form-row">
                 <div class="form-group">
                     <label>Date</label>
-                    <input type="date" class="daily-date" value="${entry.date || ''}" onchange="updateLiveTotals()">
+                    <input type="date" class="daily-date" value="${escapeAttr(entry.date || '')}">
                 </div>
                 <div class="form-group">
                     <label>Type</label>
-                    <select class="daily-type" onchange="updateLiveTotals()">
+                    <select class="daily-type">
                         <option value="Work" ${entry.type === 'Work' ? 'selected' : ''}>Work</option>
                         <option value="Travel" ${entry.type === 'Travel' ? 'selected' : ''}>Travel</option>
                         <option value="Off" ${entry.type === 'Off' ? 'selected' : ''}>Off</option>
@@ -321,21 +397,21 @@ function renderDailyEntries() {
                 ${showHours ? `
                 <div class="form-group">
                     <label>Hours</label>
-                    <input type="number" class="daily-hours" step="0.25" min="0" max="24" value="${entry.hours || ''}" placeholder="8" onchange="updateLiveTotals()" oninput="updateLiveTotals()">
+                    <input type="number" class="daily-hours" step="0.25" min="0" max="24" value="${escapeAttr(entry.hours || '')}" placeholder="8">
                 </div>
                 ` : ''}
             </div>
             <div class="form-row">
                 <div class="form-group">
                     <label>Per Diem?</label>
-                    <select class="daily-perdiem" onchange="updateLiveTotals()">
+                    <select class="daily-perdiem">
                         <option value="Y" ${entry.perDiem === 'Y' ? 'selected' : ''}>Yes</option>
                         <option value="N" ${entry.perDiem === 'N' ? 'selected' : ''}>No</option>
                     </select>
                 </div>
                 <div class="form-group">
                     <label>Hotel Night?</label>
-                    <select class="daily-hotel" onchange="updateLiveTotals()">
+                    <select class="daily-hotel">
                         <option value="N" ${entry.hotel === 'N' ? 'selected' : ''}>No</option>
                         <option value="Y" ${entry.hotel === 'Y' ? 'selected' : ''}>Yes</option>
                     </select>
@@ -343,16 +419,45 @@ function renderDailyEntries() {
             </div>
             <div class="form-group">
                 <label>Notes</label>
-                <input type="text" class="daily-notes" value="${entry.notes || ''}" placeholder="Optional notes">
+                <input type="text" class="daily-notes" value="${escapeAttr(entry.notes || '')}" placeholder="Optional notes">
             </div>
         </div>
-    `).join('');
+    `;
+}
+
+function renderMileageEntryCard(entry, idx) {
+    return `
+        <div class="entry-card" data-id="${entry.id}">
+            ${renderEntryHeader('Mileage Entry', idx, 'remove-mileage', entry.id)}
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Date</label>
+                    <input type="date" class="mileage-date" value="${escapeAttr(entry.date || '')}">
+                </div>
+                <div class="form-group">
+                    <label>Miles</label>
+                    <input type="number" class="mileage-miles" step="0.1" placeholder="0" value="${escapeAttr(entry.miles || '')}">
+                </div>
+            </div>
+            <div class="form-group">
+                <label>Route / Purpose</label>
+                <input type="text" class="mileage-route" value="${escapeAttr(entry.route || '')}" placeholder="Home to Job Site">
+            </div>
+        </div>
+    `;
+}
+
+function renderDailyEntries() {
+    const container = document.getElementById('dailyEntries');
+    const payType = document.getElementById('payType')?.value || 'daily';
+    const showHours = payType === 'hourly';
+    container.innerHTML = dailyEntries.map((entry, idx) => renderDailyEntryCard(entry, idx, showHours)).join('');
 }
 
 // ========== MILEAGE ENTRIES ==========
 function saveMileageEntriesFromDOM() {
     document.querySelectorAll('#mileageEntries .entry-card').forEach(row => {
-        const id = parseInt(row.dataset.id);
+        const id = parseInt(row.dataset.id, 10);
         const entry = mileageEntries.find(e => e.id === id);
         if (entry) {
             entry.date = row.querySelector('.mileage-date')?.value || '';
@@ -378,33 +483,7 @@ function removeMileageEntry(id) {
 
 function renderMileageEntries() {
     const container = document.getElementById('mileageEntries');
-    container.innerHTML = mileageEntries.map((entry, idx) => `
-        <div class="entry-card" data-id="${entry.id}">
-            <div class="entry-card-header">
-                <div class="entry-card-title">
-                    <span class="entry-badge">${idx + 1}</span>
-                    Mileage Entry
-                </div>
-                <button class="btn btn-ghost btn-icon" onclick="removeMileageEntry(${entry.id})" title="Remove">
-                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                </button>
-            </div>
-            <div class="form-row">
-                <div class="form-group">
-                    <label>Date</label>
-                    <input type="date" class="mileage-date" value="${entry.date || ''}">
-                </div>
-                <div class="form-group">
-                    <label>Miles</label>
-                    <input type="number" class="mileage-miles" step="0.1" placeholder="0" value="${entry.miles || ''}" onchange="updateLiveTotals()" oninput="updateLiveTotals()">
-                </div>
-            </div>
-            <div class="form-group">
-                <label>Route / Purpose</label>
-                <input type="text" class="mileage-route" value="${entry.route || ''}" placeholder="Home to Job Site">
-            </div>
-        </div>
-    `).join('');
+    container.innerHTML = mileageEntries.map((entry, idx) => renderMileageEntryCard(entry, idx)).join('');
 }
 
 // ========== CALCULATIONS ==========
@@ -480,9 +559,9 @@ function updateLiveTotals() {
     // Update labor label based on pay type
     let laborLabel = 'Labor';
     if (totals.payType === 'daily') {
-        laborLabel = `Labor (${totals.workDays} days × $${formatCurrency(totals.dayRate)})`;
+        laborLabel = `Labor (${totals.workDays} days x $${formatCurrency(totals.dayRate)})`;
     } else if (totals.payType === 'hourly') {
-        laborLabel = `Labor (${totals.totalHours.toFixed(1)} hrs × $${formatCurrency(totals.hourlyRate)})`;
+        laborLabel = `Labor (${totals.totalHours.toFixed(1)} hrs x $${formatCurrency(totals.hourlyRate)})`;
     } else if (totals.payType === 'fixed') {
         laborLabel = `Fixed Fee`;
     }
@@ -491,7 +570,7 @@ function updateLiveTotals() {
 
     // Update per diem label with dynamic rate
     document.getElementById('livePerDiemLabel').textContent =
-        `Per Diem (${totals.perDiemDays} days × $${formatCurrency(totals.perDiemRate)})`;
+        `Per Diem (${totals.perDiemDays} days x $${formatCurrency(totals.perDiemRate)})`;
     document.getElementById('livePerDiemTotal').textContent = formatCurrency(totals.perDiemTotal);
 
     document.getElementById('liveMiles').textContent = totals.totalMiles.toFixed(1);
@@ -504,18 +583,16 @@ function updateLiveTotals() {
 function updatePreview() {
     const totals = calculateTotals();
 
-    // Header info
     const contractorName = document.getElementById('contractorName').value || 'Contractor Name';
     const contractorAddress = document.getElementById('contractorAddress').value || 'Address';
     const contractorPhone = document.getElementById('contractorPhone').value || '';
     const contractorEmail = document.getElementById('contractorEmail').value || '';
 
     document.getElementById('prevContractorName').textContent = contractorName;
-    document.getElementById('prevContractorAddress').innerHTML = contractorAddress.replace(/\n/g, '<br>');
+    setMultilineText(document.getElementById('prevContractorAddress'), contractorAddress);
     document.getElementById('prevContractorContact').textContent =
         [contractorPhone, contractorEmail].filter(Boolean).join(' • ') || 'Contact Information';
 
-    // Invoice meta
     const invoiceNumber = document.getElementById('invoiceNumber').value || 'INV-0001';
     const invoiceDate = document.getElementById('invoiceDate').value;
     const paymentTerms = document.getElementById('paymentTerms').value;
@@ -533,16 +610,14 @@ function updatePreview() {
         document.getElementById('prevDueDate').textContent = formatDate(dueDate.toISOString().split('T')[0]);
     }
 
-    // Client info
     const clientCompany = document.getElementById('clientCompany').value || 'Client Company';
     const clientAddress = document.getElementById('clientAddress').value || 'Client Address';
     const clientAttn = document.getElementById('clientAttn').value;
 
     document.getElementById('prevClientCompany').textContent = clientCompany;
-    document.getElementById('prevClientAddress').innerHTML = clientAddress.replace(/\n/g, '<br>');
+    setMultilineText(document.getElementById('prevClientAddress'), clientAddress);
     document.getElementById('prevClientAttn').textContent = clientAttn ? `Attn: ${clientAttn}` : '';
 
-    // Project info
     const projectName = document.getElementById('projectName').value || 'Project Name';
     const servicePeriod = document.getElementById('servicePeriod').value || '-';
 
@@ -552,92 +627,90 @@ function updatePreview() {
     document.getElementById('prevServicePeriod2').textContent = servicePeriod;
     document.getElementById('prevPONumber').textContent = poNumber ? `PO #: ${poNumber}` : '';
 
-    // Line items
     const lineItemsBody = document.getElementById('lineItemsBody');
-    lineItemsBody.innerHTML = '';
+    const lineItemRows = [];
 
-    // Labor line item - varies by pay type
     if (totals.payType === 'daily' && totals.workDays > 0) {
-        lineItemsBody.innerHTML += `
+        lineItemRows.push(`
             <tr class="category-row"><td colspan="4">Labor</td></tr>
             <tr class="item-row">
-                <td>Professional Services — Day Rate</td>
+                <td>Professional Services - Day Rate</td>
                 <td>${totals.workDays} days</td>
-                <td class="font-mono">$${formatCurrency(totals.dayRate)}</td>
-                <td class="font-mono">$${formatCurrency(totals.laborTotal)}</td>
+                <td class="font-mono">${formatCurrency(totals.dayRate)}</td>
+                <td class="font-mono">${formatCurrency(totals.laborTotal)}</td>
             </tr>
-        `;
+        `);
     } else if (totals.payType === 'hourly' && totals.totalHours > 0) {
-        lineItemsBody.innerHTML += `
+        lineItemRows.push(`
             <tr class="category-row"><td colspan="4">Labor</td></tr>
             <tr class="item-row">
-                <td>Professional Services — Hourly Rate</td>
+                <td>Professional Services - Hourly Rate</td>
                 <td>${totals.totalHours.toFixed(1)} hours</td>
-                <td class="font-mono">$${formatCurrency(totals.hourlyRate)}/hr</td>
-                <td class="font-mono">$${formatCurrency(totals.laborTotal)}</td>
+                <td class="font-mono">${formatCurrency(totals.hourlyRate)}/hr</td>
+                <td class="font-mono">${formatCurrency(totals.laborTotal)}</td>
             </tr>
-        `;
+        `);
     } else if (totals.payType === 'fixed' && totals.fixedAmount > 0) {
-        lineItemsBody.innerHTML += `
+        lineItemRows.push(`
             <tr class="category-row"><td colspan="4">Labor</td></tr>
             <tr class="item-row">
-                <td>${totals.fixedDescription || 'Project Fee'}</td>
+                <td>${escapeHtml(totals.fixedDescription || 'Project Fee')}</td>
                 <td>1</td>
                 <td class="font-mono">Flat</td>
-                <td class="font-mono">$${formatCurrency(totals.laborTotal)}</td>
+                <td class="font-mono">${formatCurrency(totals.laborTotal)}</td>
             </tr>
-        `;
+        `);
     }
 
     if (totals.perDiemDays > 0) {
-        lineItemsBody.innerHTML += `
+        lineItemRows.push(`
             <tr class="category-row"><td colspan="4">Per Diem</td></tr>
             <tr class="item-row">
                 <td>Daily Allowance (flat rate; not itemized)</td>
                 <td>${totals.perDiemDays} days</td>
-                <td class="font-mono">$${formatCurrency(totals.perDiemRate)}</td>
-                <td class="font-mono">$${formatCurrency(totals.perDiemTotal)}</td>
+                <td class="font-mono">${formatCurrency(totals.perDiemRate)}</td>
+                <td class="font-mono">${formatCurrency(totals.perDiemTotal)}</td>
             </tr>
-        `;
+        `);
     }
 
     if (totals.totalMiles > 0) {
-        lineItemsBody.innerHTML += `
+        lineItemRows.push(`
             <tr class="category-row"><td colspan="4">Mileage Reimbursement</td></tr>
             <tr class="item-row">
                 <td>Mileage (see attached log)</td>
                 <td>${totals.totalMiles.toFixed(1)} mi</td>
-                <td class="font-mono">$${totals.mileageRate.toFixed(2)}/mi</td>
-                <td class="font-mono">$${formatCurrency(totals.mileageTotal)}</td>
+                <td class="font-mono">${totals.mileageRate.toFixed(2)}/mi</td>
+                <td class="font-mono">${formatCurrency(totals.mileageTotal)}</td>
             </tr>
-        `;
+        `);
     }
 
     if (totals.hotelTotal > 0) {
-        lineItemsBody.innerHTML += `<tr class="category-row"><td colspan="4">Hotel Reimbursement</td></tr>`;
+        lineItemRows.push('<tr class="category-row"><td colspan="4">Hotel Reimbursement</td></tr>');
         if (totals.hotelOutbound > 0) {
-            lineItemsBody.innerHTML += `
+            lineItemRows.push(`
                 <tr class="item-row">
-                    <td>Hotel — Outbound Travel Night</td>
+                    <td>Hotel - Outbound Travel Night</td>
                     <td>1 night</td>
                     <td>Actual</td>
-                    <td class="font-mono">$${formatCurrency(totals.hotelOutbound)}</td>
+                    <td class="font-mono">${formatCurrency(totals.hotelOutbound)}</td>
                 </tr>
-            `;
+            `);
         }
         if (totals.hotelReturn > 0) {
-            lineItemsBody.innerHTML += `
+            lineItemRows.push(`
                 <tr class="item-row">
-                    <td>Hotel — Return Travel Night</td>
+                    <td>Hotel - Return Travel Night</td>
                     <td>1 night</td>
                     <td>Actual</td>
-                    <td class="font-mono">$${formatCurrency(totals.hotelReturn)}</td>
+                    <td class="font-mono">${formatCurrency(totals.hotelReturn)}</td>
                 </tr>
-            `;
+            `);
         }
     }
+    lineItemsBody.innerHTML = lineItemRows.join('');
 
-    // Totals
     const reimbursements = totals.perDiemTotal + totals.mileageTotal + totals.hotelTotal;
     document.getElementById('prevLaborSubtotal').textContent = formatCurrency(totals.laborTotal);
     document.getElementById('prevReimbursements').textContent = formatCurrency(reimbursements);
@@ -712,34 +785,34 @@ function updateDetailSheet(totals) {
     });
 
     // Render sorted daily entries
-    dailyData.forEach(entry => {
+    const detailRows = dailyData.map(entry => {
         if (isHourly) {
-            detailBody.innerHTML += `
+            return `
                 <tr>
                     <td>${entry.date ? formatDate(entry.date) : '-'}</td>
-                    <td>${entry.type}</td>
-                    <td class="center">${entry.hours || '-'}</td>
-                    <td class="center">${entry.perDiem}</td>
+                    <td>${escapeHtml(entry.type)}</td>
+                    <td class="center">${escapeHtml(entry.hours || '-')}</td>
+                    <td class="center">${escapeHtml(entry.perDiem)}</td>
                     <td class="center">-</td>
                     <td>-</td>
-                    <td class="center">${entry.hotel}</td>
-                    <td>${entry.notes}</td>
-                </tr>
-            `;
-        } else {
-            detailBody.innerHTML += `
-                <tr>
-                    <td>${entry.date ? formatDate(entry.date) : '-'}</td>
-                    <td>${entry.type}</td>
-                    <td class="center">${entry.perDiem}</td>
-                    <td class="center">-</td>
-                    <td>-</td>
-                    <td class="center">${entry.hotel}</td>
-                    <td>${entry.notes}</td>
+                    <td class="center">${escapeHtml(entry.hotel)}</td>
+                    <td>${escapeHtml(entry.notes)}</td>
                 </tr>
             `;
         }
+        return `
+            <tr>
+                <td>${entry.date ? formatDate(entry.date) : '-'}</td>
+                <td>${escapeHtml(entry.type)}</td>
+                <td class="center">${escapeHtml(entry.perDiem)}</td>
+                <td class="center">-</td>
+                <td>-</td>
+                <td class="center">${escapeHtml(entry.hotel)}</td>
+                <td>${escapeHtml(entry.notes)}</td>
+            </tr>
+        `;
     });
+    detailBody.innerHTML = detailRows.join('');
 
     // Collect mileage entries and sort by date
     const mileageRows = document.querySelectorAll('#mileageEntries .entry-card');
@@ -765,35 +838,32 @@ function updateDetailSheet(totals) {
     });
 
     // Render sorted mileage entries
-    mileageData.forEach(entry => {
-        mileageBody.innerHTML += `
-            <tr>
-                <td>${entry.date ? formatDate(entry.date) : '-'}</td>
-                <td>${entry.route || '-'}</td>
-                <td class="right">${entry.miles.toFixed(1)}</td>
-            </tr>
-        `;
-    });
+    mileageBody.innerHTML = mileageData.map(entry => `
+        <tr>
+            <td>${entry.date ? formatDate(entry.date) : '-'}</td>
+            <td>${escapeHtml(entry.route || '-')}</td>
+            <td class="right">${entry.miles.toFixed(1)}</td>
+        </tr>
+    `).join('');
 
     document.getElementById('mileageLogTotal').textContent = mileageTotal.toFixed(1);
 
     // Update summary section based on pay type
     if (totals.payType === 'daily') {
         document.getElementById('sumLaborLabel').textContent = 'Total Work Days';
-        document.getElementById('sumLaborValue').innerHTML =
-            `<span id="sumWorkDays">${totals.workDays}</span> × $${formatCurrency(totals.dayRate)} = $<span id="sumLaborTotal">${formatCurrency(totals.laborTotal)}</span>`;
+        document.getElementById('sumLaborValue').textContent =
+            `${totals.workDays} x $${formatCurrency(totals.dayRate)} = $${formatCurrency(totals.laborTotal)}`;
     } else if (totals.payType === 'hourly') {
         document.getElementById('sumLaborLabel').textContent = 'Total Hours';
-        document.getElementById('sumLaborValue').innerHTML =
-            `<span id="sumWorkDays">${totals.totalHours.toFixed(1)}</span> × $${formatCurrency(totals.hourlyRate)}/hr = $<span id="sumLaborTotal">${formatCurrency(totals.laborTotal)}</span>`;
+        document.getElementById('sumLaborValue').textContent =
+            `${totals.totalHours.toFixed(1)} x $${formatCurrency(totals.hourlyRate)}/hr = $${formatCurrency(totals.laborTotal)}`;
     } else if (totals.payType === 'fixed') {
         document.getElementById('sumLaborLabel').textContent = totals.fixedDescription || 'Fixed Fee';
-        document.getElementById('sumLaborValue').innerHTML =
-            `$<span id="sumLaborTotal">${formatCurrency(totals.laborTotal)}</span>`;
+        document.getElementById('sumLaborValue').textContent = `$${formatCurrency(totals.laborTotal)}`;
     }
 
-    document.getElementById('sumPerDiemValue').innerHTML =
-        `<span id="sumPerDiemDays">${totals.perDiemDays}</span> × $${formatCurrency(totals.perDiemRate)} = $<span id="sumPerDiemTotal">${formatCurrency(totals.perDiemTotal)}</span>`;
+    document.getElementById('sumPerDiemValue').textContent =
+        `${totals.perDiemDays} x $${formatCurrency(totals.perDiemRate)} = $${formatCurrency(totals.perDiemTotal)}`;
 
     document.getElementById('sumMiles').textContent = totals.totalMiles.toFixed(1);
     document.getElementById('sumMileageRate').textContent = totals.mileageRate.toFixed(2);
@@ -806,21 +876,26 @@ function updateAttachments() {
     const attachmentsText = document.getElementById('attachments').value;
     const list = document.getElementById('attachmentsList');
 
-    list.innerHTML = '<li>Detail Sheet (Page 2)</li>';
+    list.textContent = '';
 
-    if (attachmentsText.trim()) {
-        attachmentsText.split('\n').filter(a => a.trim()).forEach(att => {
-            list.innerHTML += `<li>${att.trim()}</li>`;
+    const baseItem = document.createElement('li');
+    baseItem.textContent = 'Detail Sheet (Page 2)';
+    list.appendChild(baseItem);
+
+    attachmentsText
+        .split('\n')
+        .map(a => a.trim())
+        .filter(Boolean)
+        .forEach(att => {
+            const li = document.createElement('li');
+            li.textContent = att;
+            list.appendChild(li);
         });
-    }
 }
 
 // ========== FILE OPERATIONS ==========
-function saveToFile() {
-    saveDailyEntriesFromDOM();
-    saveMileageEntriesFromDOM();
-
-    const data = {
+function collectFormData() {
+    return {
         version: '1.0',
         contractor: {
             name: document.getElementById('contractorName').value,
@@ -873,6 +948,13 @@ function saveToFile() {
         })),
         attachments: document.getElementById('attachments').value
     };
+}
+
+function saveToFile() {
+    saveDailyEntriesFromDOM();
+    saveMileageEntriesFromDOM();
+
+    const data = collectFormData();
 
     const json = JSON.stringify(data, null, 2);
     const blob = new Blob([json], { type: 'application/json' });
@@ -883,7 +965,7 @@ function saveToFile() {
     a.download = `invoice-${document.getElementById('invoiceNumber').value || 'draft'}.json`;
     a.click();
 
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 0);
     showToast('Invoice saved successfully');
 }
 
@@ -1022,47 +1104,7 @@ function printInvoice() {
 function autoSave() {
     saveDailyEntriesFromDOM();
     saveMileageEntriesFromDOM();
-
-    const data = {
-        version: '1.0',
-        contractor: {
-            name: document.getElementById('contractorName').value,
-            address: document.getElementById('contractorAddress').value,
-            phone: document.getElementById('contractorPhone').value,
-            email: document.getElementById('contractorEmail').value
-        },
-        invoice: {
-            number: document.getElementById('invoiceNumber').value,
-            date: document.getElementById('invoiceDate').value,
-            paymentTerms: document.getElementById('paymentTerms').value,
-            poNumber: document.getElementById('poNumber').value
-        },
-        client: {
-            company: document.getElementById('clientCompany').value,
-            address: document.getElementById('clientAddress').value,
-            attn: document.getElementById('clientAttn').value
-        },
-        project: {
-            name: document.getElementById('projectName').value,
-            servicePeriod: document.getElementById('servicePeriod').value
-        },
-        rates: {
-            mileage: document.getElementById('mileageRate').value
-        },
-        hotel: {
-            outbound: document.getElementById('hotelOutbound').value,
-            return: document.getElementById('hotelReturn').value
-        },
-        dailyEntries: dailyEntries.map(e => ({
-            date: e.date, type: e.type, perDiem: e.perDiem, hotel: e.hotel, notes: e.notes
-        })),
-        mileageEntries: mileageEntries.map(e => ({
-            date: e.date, miles: e.miles, route: e.route
-        })),
-        attachments: document.getElementById('attachments').value
-    };
-
-    localStorage.setItem('invoice-autosave', JSON.stringify(data));
+    localStorage.setItem('invoice-autosave', JSON.stringify(collectFormData()));
 }
 
 function loadAutoSave() {
@@ -1079,9 +1121,9 @@ function loadAutoSave() {
     return false;
 }
 
-// Auto-save every 30 seconds and on input changes
-setInterval(autoSave, 30000);
+// Auto-save on changes and before leaving page
 document.addEventListener('input', debounce(autoSave, 2000));
+window.addEventListener('beforeunload', autoSave);
 
 // Load autosave on startup if exists
 if (loadAutoSave()) {
@@ -1149,6 +1191,8 @@ function exportCSV() {
     a.href = url;
     a.download = `invoice-${document.getElementById('invoiceNumber').value || 'detail'}-sheet.csv`;
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 0);
     showToast('CSV exported');
 }
+
+
