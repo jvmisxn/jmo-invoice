@@ -1,0 +1,42 @@
+{
+  "version": "1.0",
+  "contractor": {
+    "name": "",
+    "address": "",
+    "phone": "",
+    "email": ""
+  },
+  "invoice": {
+    "number": "",
+    "date": "",
+    "paymentTerms": "Net 15",
+    "poNumber": ""
+  },
+  "client": {
+    "company": "",
+    "address": "",
+    "attn": ""
+  },
+  "project": {
+    "name": "",
+    "servicePeriod": ""
+  },
+  "rates": {
+    "payType": "daily",
+    "dayRate": "300",
+    "perDiemRate": "75",
+    "hourlyRate": "50",
+    "perDiemRateHourly": "75",
+    "fixedAmount": "0",
+    "fixedDescription": "",
+    "perDiemRateFixed": "75",
+    "mileage": "0.67"
+  },
+  "hotel": {
+    "outbound": "",
+    "return": ""
+  },
+  "dailyEntries": [],
+  "mileageEntries": [],
+  "attachments": ""
+}
