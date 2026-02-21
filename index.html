@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Invoice Generator Pro</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+    <script src="app.js" defer></script>
+</head>
+<body>
+    <div class="app-container">
+        <!-- SIDEBAR -->
+        <div class="sidebar no-print">
+            <div class="sidebar-header">
+                <div>
+                    <h1>Invoice Pro</h1>
+                    <p>Professional invoicing made simple</p>
+                </div>
+                <button class="theme-toggle" onclick="toggleTheme()" title="Toggle dark mode">
+                    <svg class="moon-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+                    <svg class="sun-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+                </button>
+            </div>
+
+            <!-- Action Bar -->
+            <div class="action-bar">
+                <button class="btn btn-primary" onclick="updatePreview()">
+                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                    Update
+                </button>
+                <button class="btn btn-success" onclick="printInvoice()">
+                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                    Print / PDF
+                </button>
+                <button class="btn btn-secondary" onclick="saveToFile()">
+                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/></svg>
+                    Save
+                </button>
+                <button class="btn btn-secondary" onclick="loadFromFile()">
+                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                    Load
+                </button>
+                <button class="btn btn-secondary" onclick="exportCSV()" title="Export to CSV">
+                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                    CSV
+                </button>
+                <button class="btn btn-ghost" onclick="clearForm()" title="Clear all">
+                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                </button>
+            </div>
+            <input type="file" id="fileInput" accept=".json" style="display: none;" onchange="handleFileLoad(event)">
+
+            <div class="sidebar-content">
+                <!-- Tabs -->
+                <div class="tabs">
+                    <div class="tab active" onclick="switchTab('basic')">Details</div>
+                    <div class="tab" onclick="switchTab('details')">Schedule</div>
+                    <div class="tab" onclick="switchTab('expenses')">Expenses</div>
+                </div>
+
+                <!-- Tab: Basic Info -->
+                <div id="tab-basic" class="tab-content active">
+                    <div class="form-section">
+                        <div class="section-header">
+                            <span class="section-icon">👤</span>
+                            <h3>Contractor</h3>
+                        </div>
+                        <div class="form-group">
+                            <label for="contractorName">Full Name <span class="required">*</span></label>
+                            <input type="text" id="contractorName" placeholder="John Smith" aria-label="Contractor full name" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="contractorAddress">Address</label>
+                            <textarea id="contractorAddress" placeholder="123 Main Street&#10;City, State ZIP" aria-label="Contractor address"></textarea>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="contractorPhone">Phone</label>
+                                <input type="tel" id="contractorPhone" placeholder="(555) 123-4567" aria-label="Contractor phone number">
+                            </div>
+                            <div class="form-group">
+                                <label for="contractorEmail">Email</label>
+                                <input type="email" id="contractorEmail" placeholder="john@email.com" aria-label="Contractor email address">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-section">
+                        <div class="section-header">
+                            <span class="section-icon">📄</span>
+                            <h3>Invoice</h3>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="invoiceNumber">Invoice Number <span class="required">*</span></label>
+                                <input type="text" id="invoiceNumber" placeholder="INV-2024-001" aria-label="Invoice number" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="invoiceDate">Date <span class="required">*</span></label>
+                                <input type="date" id="invoiceDate" aria-label="Invoice date" required>
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>Payment Terms</label>
+                                <select id="paymentTerms">
+                                    <option value="Net 15">Net 15</option>
+                                    <option value="Net 30">Net 30</option>
+                                    <option value="Due on Receipt">Due on Receipt</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>PO Number</label>
+                                <input type="text" id="poNumber" placeholder="Optional">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-section">
+                        <div class="section-header">
+                            <span class="section-icon">🏢</span>
+                            <h3>Bill To</h3>
+                        </div>
+                        <div class="form-group">
+                            <label>Company Name</label>
+                            <input type="text" id="clientCompany" placeholder="Client Company, Inc.">
+                        </div>
+                        <div class="form-group">
+                            <label>Address</label>
+                            <textarea id="clientAddress" placeholder="456 Corporate Blvd&#10;Suite 200&#10;City, State ZIP"></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label>Attention</label>
+                            <input type="text" id="clientAttn" placeholder="Accounts Payable">
+                        </div>
+                    </div>
+
+                    <div class="form-section">
+                        <div class="section-header">
+                            <span class="section-icon">📁</span>
+                            <h3>Project</h3>
+                        </div>
+                        <div class="form-group">
+                            <label>Project Name</label>
+                            <input type="text" id="projectName" placeholder="Project Name">
+                        </div>
+                        <div class="form-group">
+                            <label>Service Period</label>
+                            <input type="text" id="servicePeriod" placeholder="January 1-15, 2024">
+                        </div>
+                    </div>
+
+                    <div class="form-section">
+                        <div class="section-header">
+                            <span class="section-icon">💰</span>
+                            <h3>Rates</h3>
+                        </div>
+                        <div class="form-group">
+                            <label for="payType">Pay Type</label>
+                            <select id="payType" onchange="togglePayTypeFields()" aria-label="Payment type">
+                                <option value="daily">Daily Rate</option>
+                                <option value="hourly">Hourly Rate</option>
+                                <option value="fixed">Fixed/Flat Fee</option>
+                            </select>
+                        </div>
+                        <div id="dailyRateFields">
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="dayRate">Day Rate ($)</label>
+                                    <input type="number" id="dayRate" step="0.01" value="300" placeholder="300.00" aria-label="Daily rate amount">
+                                </div>
+                                <div class="form-group">
+                                    <label for="perDiemRate">Per Diem ($)</label>
+                                    <input type="number" id="perDiemRate" step="0.01" value="75" placeholder="75.00" aria-label="Per diem amount">
+                                </div>
+                            </div>
+                        </div>
+                        <div id="hourlyRateFields" style="display: none;">
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="hourlyRate">Hourly Rate ($)</label>
+                                    <input type="number" id="hourlyRate" step="0.01" value="50" placeholder="50.00" aria-label="Hourly rate amount">
+                                </div>
+                                <div class="form-group">
+                                    <label for="perDiemRateHourly">Per Diem ($)</label>
+                                    <input type="number" id="perDiemRateHourly" step="0.01" value="75" placeholder="75.00" aria-label="Per diem amount">
+                                </div>
+                            </div>
+                        </div>
+                        <div id="fixedRateFields" style="display: none;">
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="fixedAmount">Fixed Amount ($)</label>
+                                    <input type="number" id="fixedAmount" step="0.01" value="0" placeholder="5000.00" aria-label="Fixed fee amount">
+                                </div>
+                                <div class="form-group">
+                                    <label for="fixedDescription">Description</label>
+                                    <input type="text" id="fixedDescription" placeholder="Project completion" aria-label="Fixed fee description">
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label for="perDiemRateFixed">Per Diem ($)</label>
+                                <input type="number" id="perDiemRateFixed" step="0.01" value="75" placeholder="75.00" aria-label="Per diem amount">
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="mileageRate">Mileage Rate ($/mile)</label>
+                            <input type="number" id="mileageRate" step="0.01" value="0.67" placeholder="0.67" aria-label="Mileage reimbursement rate">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tab: Daily Details -->
+                <div id="tab-details" class="tab-content">
+                    <!-- Date Range Auto-Fill -->
+                    <div class="form-section">
+                        <div class="section-header">
+                            <span class="section-icon">⚡</span>
+                            <h3>Quick Fill Date Range</h3>
+                        </div>
+                        <div class="info-card" style="margin-bottom: 16px;">
+                            <div class="form-row">
+                                <div class="form-group" style="margin-bottom: 0;">
+                                    <label>Start Date</label>
+                                    <input type="date" id="rangeStartDate" aria-label="Start date for auto-fill">
+                                </div>
+                                <div class="form-group" style="margin-bottom: 0;">
+                                    <label>End Date</label>
+                                    <input type="date" id="rangeEndDate" aria-label="End date for auto-fill">
+                                </div>
+                            </div>
+                            <div class="form-row" style="margin-top: 12px;">
+                                <div class="form-group" style="margin-bottom: 0;">
+                                    <label>Day Type</label>
+                                    <select id="rangeDayType" aria-label="Type of days to generate">
+                                        <option value="Work">Work Days</option>
+                                        <option value="Travel">Travel Days</option>
+                                        <option value="Mixed">Travel + Work + Travel</option>
+                                    </select>
+                                </div>
+                                <div class="form-group" style="margin-bottom: 0;">
+                                    <label>Include Weekends?</label>
+                                    <select id="rangeWeekends" aria-label="Include weekends">
+                                        <option value="no">No (Mon-Fri only)</option>
+                                        <option value="yes">Yes (All days)</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div style="margin-top: 12px;">
+                                <button class="btn btn-primary btn-sm" onclick="generateDateRange()" style="width: 100%;">
+                                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                                    Generate Days
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-section">
+                        <div class="section-header">
+                            <span class="section-icon">📅</span>
+                            <h3>Daily Activity Log</h3>
+                        </div>
+                        <p class="text-muted" style="font-size: 12px; margin-bottom: 16px;">
+                            Add each work or travel day. Per diem eligibility and totals are calculated automatically.
+                        </p>
+                        <div id="dailyEntries"></div>
+                        <button class="add-entry-btn" onclick="addDailyEntry()" aria-label="Add a new day entry">
+                            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
+                            Add Day
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Tab: Expenses -->
+                <div id="tab-expenses" class="tab-content">
+                    <div class="form-section">
+                        <div class="section-header">
+                            <span class="section-icon">🚗</span>
+                            <h3>Mileage Log</h3>
+                        </div>
+                        <div id="mileageEntries"></div>
+                        <button class="add-entry-btn" onclick="addMileageEntry()">
+                            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
+                            Add Mileage Entry
+                        </button>
+                    </div>
+
+                    <div class="form-section">
+                        <div class="section-header">
+                            <span class="section-icon">🏨</span>
+                            <h3>Hotel Reimbursements</h3>
+                        </div>
+                        <p class="text-muted" style="font-size: 12px; margin-bottom: 16px;">
+                            Travel nights only (outbound + return). Receipts required.
+                        </p>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>Outbound Night ($)</label>
+                                <input type="number" id="hotelOutbound" step="0.01" placeholder="0.00">
+                            </div>
+                            <div class="form-group">
+                                <label>Return Night ($)</label>
+                                <input type="number" id="hotelReturn" step="0.01" placeholder="0.00">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-section">
+                        <div class="section-header">
+                            <span class="section-icon">📎</span>
+                            <h3>Attachments</h3>
+                        </div>
+                        <div class="form-group">
+                            <label>List attachments (one per line)</label>
+                            <textarea id="attachments" placeholder="Hotel Folio - Outbound&#10;Hotel Folio - Return&#10;Mileage Log"></textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Live Totals -->
+                <div class="live-totals">
+                    <div class="live-totals-header">Live Summary</div>
+                    <div class="totals-grid">
+                        <div class="total-row">
+                            <span class="total-label" id="liveLaborLabel">Labor (0 days × $300)</span>
+                            <span class="total-value font-mono">$<span id="liveLaborTotal">0.00</span></span>
+                        </div>
+                        <div class="total-row">
+                            <span class="total-label" id="livePerDiemLabel">Per Diem (0 days × $75)</span>
+                            <span class="total-value font-mono">$<span id="livePerDiemTotal">0.00</span></span>
+                        </div>
+                        <div class="total-row">
+                            <span class="total-label">Mileage (<span id="liveMiles">0</span> mi)</span>
+                            <span class="total-value font-mono">$<span id="liveMileageTotal">0.00</span></span>
+                        </div>
+                        <div class="total-row">
+                            <span class="total-label">Hotel</span>
+                            <span class="total-value font-mono">$<span id="liveHotelTotal">0.00</span></span>
+                        </div>
+                        <div class="total-row grand-total">
+                            <span class="total-label">Grand Total</span>
+                            <span class="total-value font-mono">$<span id="liveGrandTotal">0.00</span></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- PREVIEW AREA -->
+        <div class="preview-area">
+            <div class="invoice-wrapper" id="invoicePreview">
+                <!-- Page 1: Invoice -->
+                <div class="invoice-page" id="invoicePage1">
+                    <div class="invoice-header">
+                        <div class="contractor-info">
+                            <h1 id="prevContractorName">Contractor Name</h1>
+                            <p id="prevContractorAddress">Address Line 1<br>City, State ZIP</p>
+                            <p id="prevContractorContact">Phone | Email</p>
+                        </div>
+                        <div class="invoice-meta">
+                            <div class="invoice-badge">INVOICE</div>
+                            <table>
+                                <tr>
+                                    <td>Invoice #</td>
+                                    <td id="prevInvoiceNumber">INV-0001</td>
+                                </tr>
+                                <tr>
+                                    <td>Date</td>
+                                    <td id="prevInvoiceDate">-</td>
+                                </tr>
+                                <tr>
+                                    <td>Due Date</td>
+                                    <td id="prevDueDate">-</td>
+                                </tr>
+                                <tr>
+                                    <td>Terms</td>
+                                    <td id="prevPaymentTerms">Net 15</td>
+                                </tr>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="billing-section">
+                        <div class="billing-block">
+                            <h4>Bill To</h4>
+                            <p class="company-name" id="prevClientCompany">Client Company</p>
+                            <p id="prevClientAddress">Client Address</p>
+                            <p id="prevClientAttn"></p>
+                        </div>
+                        <div class="billing-block">
+                            <h4>Project Details</h4>
+                            <p class="company-name" id="prevProjectName">Project Name</p>
+                            <p id="prevServicePeriod">Service Period</p>
+                            <p id="prevPONumber"></p>
+                        </div>
+                    </div>
+
+                    <table class="line-items-table">
+                        <thead>
+                            <tr>
+                                <th>Description</th>
+                                <th>Qty</th>
+                                <th>Rate</th>
+                                <th>Amount</th>
+                            </tr>
+                        </thead>
+                        <tbody id="lineItemsBody">
+                        </tbody>
+                    </table>
+
+                    <div class="totals-section">
+                        <table class="totals-table">
+                            <tr>
+                                <td>Labor Subtotal</td>
+                                <td class="font-mono">$<span id="prevLaborSubtotal">0.00</span></td>
+                            </tr>
+                            <tr>
+                                <td>Reimbursements</td>
+                                <td class="font-mono">$<span id="prevReimbursements">0.00</span></td>
+                            </tr>
+                            <tr class="grand-total">
+                                <td>Grand Total</td>
+                                <td class="font-mono">$<span id="prevGrandTotal">0.00</span></td>
+                            </tr>
+                        </table>
+                    </div>
+
+                    <div class="notes-section">
+                        <h4>
+                            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                            Notes & Terms
+                        </h4>
+                        <p>Per diem is a flat daily allowance and is not itemized.</p>
+                        <p>Mileage is reimbursed per mile with attached log.</p>
+                        <p>Hotel reimbursements require attached folios/receipts.</p>
+                        <p>Please remit payment to the address shown above.</p>
+                    </div>
+
+                    <div class="attachments-section" id="attachmentsSection">
+                        <h4>Attachments</h4>
+                        <ul id="attachmentsList">
+                            <li>Detail Sheet (Page 2)</li>
+                            <li>Mileage Log</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Page 2: Detail Sheet -->
+                <div class="invoice-page page-break" id="invoicePage2">
+                    <div class="detail-sheet-header">
+                        <h2>Detail Sheet</h2>
+                        <p>
+                            Invoice #: <span id="prevInvoiceNumber2">INV-0001</span> &nbsp;|&nbsp;
+                            Project: <span id="prevProjectName2">Project Name</span> &nbsp;|&nbsp;
+                            Period: <span id="prevServicePeriod2">-</span>
+                        </p>
+                    </div>
+
+                    <table class="detail-sheet-table">
+                        <thead id="detailSheetHead">
+                            <tr>
+                                <th>Date</th>
+                                <th>Type</th>
+                                <th class="center">Per Diem</th>
+                                <th class="center">Miles</th>
+                                <th>Route/Purpose</th>
+                                <th class="center">Hotel</th>
+                                <th>Notes</th>
+                            </tr>
+                        </thead>
+                        <tbody id="detailSheetBody">
+                        </tbody>
+                    </table>
+
+                    <div class="summary-box">
+                        <h4>Summary Calculation</h4>
+                        <table>
+                            <tr id="sumLaborRow">
+                                <td id="sumLaborLabel">Total Work Days</td>
+                                <td id="sumLaborValue"><span id="sumWorkDays">0</span> × $300 = $<span id="sumLaborTotal">0.00</span></td>
+                            </tr>
+                            <tr id="sumPerDiemRow">
+                                <td>Total Per Diem Days</td>
+                                <td id="sumPerDiemValue"><span id="sumPerDiemDays">0</span> × $75 = $<span id="sumPerDiemTotal">0.00</span></td>
+                            </tr>
+                            <tr>
+                                <td>Total Miles</td>
+                                <td><span id="sumMiles">0</span> × $<span id="sumMileageRate">0.67</span> = $<span id="sumMileageTotal">0.00</span></td>
+                            </tr>
+                            <tr>
+                                <td>Hotel (travel nights)</td>
+                                <td>$<span id="sumHotelTotal">0.00</span></td>
+                            </tr>
+                            <tr>
+                                <td>Grand Total</td>
+                                <td>$<span id="sumGrandTotal">0.00</span></td>
+                            </tr>
+                        </table>
+                    </div>
+
+                    <div style="margin-top: 32px;">
+                        <h4 style="font-size: 14px; font-weight: 600; color: var(--gray-700); margin-bottom: 16px;">Mileage Log</h4>
+                        <table class="detail-sheet-table" id="mileageLogTable">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Route/Purpose</th>
+                                    <th class="right">Miles</th>
+                                </tr>
+                            </thead>
+                            <tbody id="mileageLogBody">
+                            </tbody>
+                            <tfoot>
+                                <tr style="font-weight: 600; background: var(--gray-100);">
+                                    <td colspan="2">Total Miles</td>
+                                    <td class="right" id="mileageLogTotal">0</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div class="toast-container" id="toastContainer"></div>
+</body>
+</html>

@@ -1,0 +1,1119 @@
+// ========== STATE ==========
+let dailyEntries = [];
+let mileageEntries = [];
+
+// ========== THEME ==========
+function initTheme() {
+    const savedTheme = localStorage.getItem('invoice-theme');
+    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const theme = savedTheme || (prefersDark ? 'dark' : 'light');
+    document.documentElement.setAttribute('data-theme', theme);
+}
+
+function toggleTheme() {
+    const current = document.documentElement.getAttribute('data-theme');
+    const next = current === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    localStorage.setItem('invoice-theme', next);
+    showToast(`Switched to ${next} mode`);
+}
+
+// Initialize theme immediately to prevent flash
+initTheme();
+
+// ========== INITIALIZATION ==========
+document.addEventListener('DOMContentLoaded', function() {
+    document.getElementById('invoiceDate').valueAsDate = new Date();
+    addDailyEntry();
+    addMileageEntry();
+    updatePreview();
+
+    // Auto-update on input changes
+    document.querySelectorAll('input, textarea, select').forEach(el => {
+        el.addEventListener('change', updateLiveTotals);
+        el.addEventListener('input', debounce(updateLiveTotals, 150));
+    });
+
+    // Listen for system theme changes
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
+        if (!localStorage.getItem('invoice-theme')) {
+            document.documentElement.setAttribute('data-theme', e.matches ? 'dark' : 'light');
+        }
+    });
+});
+
+// ========== UTILITIES ==========
+function debounce(func, wait) {
+    let timeout;
+    return function executedFunction(...args) {
+        const later = () => {
+            clearTimeout(timeout);
+            func(...args);
+        };
+        clearTimeout(timeout);
+        timeout = setTimeout(later, wait);
+    };
+}
+
+function formatDate(dateStr) {
+    if (!dateStr) return '-';
+    const date = new Date(dateStr + 'T00:00:00');
+    return date.toLocaleDateString('en-US', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric'
+    });
+}
+
+function formatCurrency(amount) {
+    return amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function showToast(message, type = 'success') {
+    const container = document.getElementById('toastContainer');
+    const toast = document.createElement('div');
+    toast.className = `toast ${type}`;
+    toast.innerHTML = `
+        <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            ${type === 'success'
+                ? '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>'
+                : '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>'}
+        </svg>
+        <span>${message}</span>
+    `;
+    container.appendChild(toast);
+
+    setTimeout(() => {
+        toast.classList.add('hiding');
+        setTimeout(() => toast.remove(), 300);
+    }, 3000);
+}
+
+// ========== PAY TYPE & RATES ==========
+function getPayType() {
+    return document.getElementById('payType')?.value || 'daily';
+}
+
+function getRates() {
+    const payType = getPayType();
+    let dayRate = 0, hourlyRate = 0, fixedAmount = 0, fixedDescription = '', perDiemRate = 0;
+
+    if (payType === 'daily') {
+        dayRate = parseFloat(document.getElementById('dayRate')?.value) || 300;
+        perDiemRate = parseFloat(document.getElementById('perDiemRate')?.value) || 75;
+    } else if (payType === 'hourly') {
+        hourlyRate = parseFloat(document.getElementById('hourlyRate')?.value) || 50;
+        perDiemRate = parseFloat(document.getElementById('perDiemRateHourly')?.value) || 75;
+    } else if (payType === 'fixed') {
+        fixedAmount = parseFloat(document.getElementById('fixedAmount')?.value) || 0;
+        fixedDescription = document.getElementById('fixedDescription')?.value || 'Project Fee';
+        perDiemRate = parseFloat(document.getElementById('perDiemRateFixed')?.value) || 75;
+    }
+
+    return { payType, dayRate, hourlyRate, fixedAmount, fixedDescription, perDiemRate };
+}
+
+function togglePayTypeFields() {
+    const payType = getPayType();
+    const dailyFields = document.getElementById('dailyRateFields');
+    const hourlyFields = document.getElementById('hourlyRateFields');
+    const fixedFields = document.getElementById('fixedRateFields');
+
+    dailyFields.style.display = payType === 'daily' ? 'block' : 'none';
+    hourlyFields.style.display = payType === 'hourly' ? 'block' : 'none';
+    fixedFields.style.display = payType === 'fixed' ? 'block' : 'none';
+
+    // Re-render daily entries to show/hide hours field
+    saveDailyEntriesFromDOM();
+    renderDailyEntries();
+    updateLiveTotals();
+}
+
+// ========== TAB MANAGEMENT ==========
+function switchTab(tabName) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+
+    event.target.classList.add('active');
+    document.getElementById('tab-' + tabName).classList.add('active');
+}
+
+// ========== DAILY ENTRIES ==========
+function saveDailyEntriesFromDOM() {
+    document.querySelectorAll('#dailyEntries .entry-card').forEach(row => {
+        const id = parseInt(row.dataset.id);
+        const entry = dailyEntries.find(e => e.id === id);
+        if (entry) {
+            entry.date = row.querySelector('.daily-date')?.value || '';
+            entry.type = row.querySelector('.daily-type')?.value || 'Work';
+            entry.perDiem = row.querySelector('.daily-perdiem')?.value || 'Y';
+            entry.hotel = row.querySelector('.daily-hotel')?.value || 'N';
+            entry.hours = row.querySelector('.daily-hours')?.value || '';
+            entry.notes = row.querySelector('.daily-notes')?.value || '';
+        }
+    });
+}
+
+function addDailyEntry() {
+    saveDailyEntriesFromDOM();
+    const id = Date.now();
+    dailyEntries.push({ id, date: '', type: 'Work', perDiem: 'Y', hotel: 'N', hours: '', notes: '' });
+    renderDailyEntries();
+}
+
+function generateDateRange() {
+    const startDate = document.getElementById('rangeStartDate').value;
+    const endDate = document.getElementById('rangeEndDate').value;
+    const dayType = document.getElementById('rangeDayType').value;
+    const includeWeekends = document.getElementById('rangeWeekends').value === 'yes';
+
+    if (!startDate || !endDate) {
+        showToast('Please select start and end dates', 'error');
+        return;
+    }
+
+    const start = new Date(startDate);
+    const end = new Date(endDate);
+
+    if (start > end) {
+        showToast('Start date must be before end date', 'error');
+        return;
+    }
+
+    // Save current entries before modifying
+    saveDailyEntriesFromDOM();
+
+    // Generate array of dates
+    const dates = [];
+    const current = new Date(start);
+    while (current <= end) {
+        const dayOfWeek = current.getDay();
+        const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
+
+        if (includeWeekends || !isWeekend) {
+            dates.push(new Date(current));
+        }
+        current.setDate(current.getDate() + 1);
+    }
+
+    if (dates.length === 0) {
+        showToast('No valid days in range', 'error');
+        return;
+    }
+
+    // Determine day types
+    const newEntries = dates.map((date, idx) => {
+        let type = dayType;
+        let hotel = 'N';
+        let notes = '';
+
+        // Mixed mode: first day = Travel, last day = Travel, middle = Work
+        if (dayType === 'Mixed') {
+            if (idx === 0) {
+                type = 'Travel';
+                hotel = 'Y';
+                notes = 'Travel to job site';
+            } else if (idx === dates.length - 1) {
+                type = 'Travel';
+                hotel = 'Y';
+                notes = 'Return travel';
+            } else {
+                type = 'Work';
+            }
+        } else if (dayType === 'Travel') {
+            hotel = 'Y';
+        }
+
+        return {
+            id: Date.now() + idx,
+            date: date.toISOString().split('T')[0],
+            type: type,
+            perDiem: 'Y',
+            hotel: hotel,
+            hours: '',
+            notes: notes
+        };
+    });
+
+    // Add to existing entries
+    dailyEntries = [...dailyEntries, ...newEntries];
+    renderDailyEntries();
+    updateLiveTotals();
+
+    showToast(`Added ${newEntries.length} days`);
+
+    // Clear the range inputs
+    document.getElementById('rangeStartDate').value = '';
+    document.getElementById('rangeEndDate').value = '';
+}
+
+function removeDailyEntry(id) {
+    saveDailyEntriesFromDOM();
+    dailyEntries = dailyEntries.filter(e => e.id !== id);
+    renderDailyEntries();
+    updateLiveTotals();
+}
+
+function renderDailyEntries() {
+    const container = document.getElementById('dailyEntries');
+    const payType = document.getElementById('payType')?.value || 'daily';
+    const showHours = payType === 'hourly';
+
+    container.innerHTML = dailyEntries.map((entry, idx) => `
+        <div class="entry-card" data-id="${entry.id}">
+            <div class="entry-card-header">
+                <div class="entry-card-title">
+                    <span class="entry-badge">${idx + 1}</span>
+                    Day Entry
+                </div>
+                <button class="btn btn-ghost btn-icon" onclick="removeDailyEntry(${entry.id})" title="Remove">
+                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                </button>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Date</label>
+                    <input type="date" class="daily-date" value="${entry.date || ''}" onchange="updateLiveTotals()">
+                </div>
+                <div class="form-group">
+                    <label>Type</label>
+                    <select class="daily-type" onchange="updateLiveTotals()">
+                        <option value="Work" ${entry.type === 'Work' ? 'selected' : ''}>Work</option>
+                        <option value="Travel" ${entry.type === 'Travel' ? 'selected' : ''}>Travel</option>
+                        <option value="Off" ${entry.type === 'Off' ? 'selected' : ''}>Off</option>
+                    </select>
+                </div>
+                ${showHours ? `
+                <div class="form-group">
+                    <label>Hours</label>
+                    <input type="number" class="daily-hours" step="0.25" min="0" max="24" value="${entry.hours || ''}" placeholder="8" onchange="updateLiveTotals()" oninput="updateLiveTotals()">
+                </div>
+                ` : ''}
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Per Diem?</label>
+                    <select class="daily-perdiem" onchange="updateLiveTotals()">
+                        <option value="Y" ${entry.perDiem === 'Y' ? 'selected' : ''}>Yes</option>
+                        <option value="N" ${entry.perDiem === 'N' ? 'selected' : ''}>No</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Hotel Night?</label>
+                    <select class="daily-hotel" onchange="updateLiveTotals()">
+                        <option value="N" ${entry.hotel === 'N' ? 'selected' : ''}>No</option>
+                        <option value="Y" ${entry.hotel === 'Y' ? 'selected' : ''}>Yes</option>
+                    </select>
+                </div>
+            </div>
+            <div class="form-group">
+                <label>Notes</label>
+                <input type="text" class="daily-notes" value="${entry.notes || ''}" placeholder="Optional notes">
+            </div>
+        </div>
+    `).join('');
+}
+
+// ========== MILEAGE ENTRIES ==========
+function saveMileageEntriesFromDOM() {
+    document.querySelectorAll('#mileageEntries .entry-card').forEach(row => {
+        const id = parseInt(row.dataset.id);
+        const entry = mileageEntries.find(e => e.id === id);
+        if (entry) {
+            entry.date = row.querySelector('.mileage-date')?.value || '';
+            entry.miles = row.querySelector('.mileage-miles')?.value || '';
+            entry.route = row.querySelector('.mileage-route')?.value || '';
+        }
+    });
+}
+
+function addMileageEntry() {
+    saveMileageEntriesFromDOM();
+    const id = Date.now();
+    mileageEntries.push({ id, date: '', miles: '', route: '' });
+    renderMileageEntries();
+}
+
+function removeMileageEntry(id) {
+    saveMileageEntriesFromDOM();
+    mileageEntries = mileageEntries.filter(e => e.id !== id);
+    renderMileageEntries();
+    updateLiveTotals();
+}
+
+function renderMileageEntries() {
+    const container = document.getElementById('mileageEntries');
+    container.innerHTML = mileageEntries.map((entry, idx) => `
+        <div class="entry-card" data-id="${entry.id}">
+            <div class="entry-card-header">
+                <div class="entry-card-title">
+                    <span class="entry-badge">${idx + 1}</span>
+                    Mileage Entry
+                </div>
+                <button class="btn btn-ghost btn-icon" onclick="removeMileageEntry(${entry.id})" title="Remove">
+                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                </button>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Date</label>
+                    <input type="date" class="mileage-date" value="${entry.date || ''}">
+                </div>
+                <div class="form-group">
+                    <label>Miles</label>
+                    <input type="number" class="mileage-miles" step="0.1" placeholder="0" value="${entry.miles || ''}" onchange="updateLiveTotals()" oninput="updateLiveTotals()">
+                </div>
+            </div>
+            <div class="form-group">
+                <label>Route / Purpose</label>
+                <input type="text" class="mileage-route" value="${entry.route || ''}" placeholder="Home to Job Site">
+            </div>
+        </div>
+    `).join('');
+}
+
+// ========== CALCULATIONS ==========
+function calculateTotals() {
+    const rates = getRates();
+    const dailyRows = document.querySelectorAll('#dailyEntries .entry-card');
+    let workDays = 0;
+    let perDiemDays = 0;
+    let totalHours = 0;
+
+    dailyRows.forEach(row => {
+        const type = row.querySelector('.daily-type')?.value;
+        const perDiem = row.querySelector('.daily-perdiem')?.value;
+        const hours = parseFloat(row.querySelector('.daily-hours')?.value) || 0;
+
+        if (type === 'Work') {
+            workDays++;
+            totalHours += hours;
+        }
+        if (perDiem === 'Y') perDiemDays++;
+    });
+
+    const mileageInputs = document.querySelectorAll('.mileage-miles');
+    let totalMiles = 0;
+    mileageInputs.forEach(input => {
+        totalMiles += parseFloat(input.value) || 0;
+    });
+
+    const mileageRate = parseFloat(document.getElementById('mileageRate').value) || 0;
+    const hotelOutbound = parseFloat(document.getElementById('hotelOutbound').value) || 0;
+    const hotelReturn = parseFloat(document.getElementById('hotelReturn').value) || 0;
+
+    // Calculate labor total based on pay type
+    let laborTotal = 0;
+    if (rates.payType === 'daily') {
+        laborTotal = workDays * rates.dayRate;
+    } else if (rates.payType === 'hourly') {
+        laborTotal = totalHours * rates.hourlyRate;
+    } else if (rates.payType === 'fixed') {
+        laborTotal = rates.fixedAmount;
+    }
+
+    const perDiemTotal = perDiemDays * rates.perDiemRate;
+    const mileageTotal = totalMiles * mileageRate;
+    const hotelTotal = hotelOutbound + hotelReturn;
+    const grandTotal = laborTotal + perDiemTotal + mileageTotal + hotelTotal;
+
+    return {
+        payType: rates.payType,
+        workDays,
+        totalHours,
+        perDiemDays,
+        totalMiles,
+        mileageRate,
+        dayRate: rates.dayRate,
+        hourlyRate: rates.hourlyRate,
+        fixedAmount: rates.fixedAmount,
+        fixedDescription: rates.fixedDescription,
+        perDiemRate: rates.perDiemRate,
+        laborTotal,
+        perDiemTotal,
+        mileageTotal,
+        hotelOutbound,
+        hotelReturn,
+        hotelTotal,
+        grandTotal
+    };
+}
+
+function updateLiveTotals() {
+    const totals = calculateTotals();
+
+    // Update labor label based on pay type
+    let laborLabel = 'Labor';
+    if (totals.payType === 'daily') {
+        laborLabel = `Labor (${totals.workDays} days × $${formatCurrency(totals.dayRate)})`;
+    } else if (totals.payType === 'hourly') {
+        laborLabel = `Labor (${totals.totalHours.toFixed(1)} hrs × $${formatCurrency(totals.hourlyRate)})`;
+    } else if (totals.payType === 'fixed') {
+        laborLabel = `Fixed Fee`;
+    }
+    document.getElementById('liveLaborLabel').textContent = laborLabel;
+    document.getElementById('liveLaborTotal').textContent = formatCurrency(totals.laborTotal);
+
+    // Update per diem label with dynamic rate
+    document.getElementById('livePerDiemLabel').textContent =
+        `Per Diem (${totals.perDiemDays} days × $${formatCurrency(totals.perDiemRate)})`;
+    document.getElementById('livePerDiemTotal').textContent = formatCurrency(totals.perDiemTotal);
+
+    document.getElementById('liveMiles').textContent = totals.totalMiles.toFixed(1);
+    document.getElementById('liveMileageTotal').textContent = formatCurrency(totals.mileageTotal);
+    document.getElementById('liveHotelTotal').textContent = formatCurrency(totals.hotelTotal);
+    document.getElementById('liveGrandTotal').textContent = formatCurrency(totals.grandTotal);
+}
+
+// ========== PREVIEW UPDATE ==========
+function updatePreview() {
+    const totals = calculateTotals();
+
+    // Header info
+    const contractorName = document.getElementById('contractorName').value || 'Contractor Name';
+    const contractorAddress = document.getElementById('contractorAddress').value || 'Address';
+    const contractorPhone = document.getElementById('contractorPhone').value || '';
+    const contractorEmail = document.getElementById('contractorEmail').value || '';
+
+    document.getElementById('prevContractorName').textContent = contractorName;
+    document.getElementById('prevContractorAddress').innerHTML = contractorAddress.replace(/\n/g, '<br>');
+    document.getElementById('prevContractorContact').textContent =
+        [contractorPhone, contractorEmail].filter(Boolean).join(' • ') || 'Contact Information';
+
+    // Invoice meta
+    const invoiceNumber = document.getElementById('invoiceNumber').value || 'INV-0001';
+    const invoiceDate = document.getElementById('invoiceDate').value;
+    const paymentTerms = document.getElementById('paymentTerms').value;
+    const poNumber = document.getElementById('poNumber').value;
+
+    document.getElementById('prevInvoiceNumber').textContent = invoiceNumber;
+    document.getElementById('prevInvoiceNumber2').textContent = invoiceNumber;
+    document.getElementById('prevInvoiceDate').textContent = invoiceDate ? formatDate(invoiceDate) : '-';
+    document.getElementById('prevPaymentTerms').textContent = paymentTerms;
+
+    if (invoiceDate) {
+        const dueDate = new Date(invoiceDate);
+        const days = paymentTerms === 'Net 30' ? 30 : paymentTerms === 'Net 15' ? 15 : 0;
+        dueDate.setDate(dueDate.getDate() + days);
+        document.getElementById('prevDueDate').textContent = formatDate(dueDate.toISOString().split('T')[0]);
+    }
+
+    // Client info
+    const clientCompany = document.getElementById('clientCompany').value || 'Client Company';
+    const clientAddress = document.getElementById('clientAddress').value || 'Client Address';
+    const clientAttn = document.getElementById('clientAttn').value;
+
+    document.getElementById('prevClientCompany').textContent = clientCompany;
+    document.getElementById('prevClientAddress').innerHTML = clientAddress.replace(/\n/g, '<br>');
+    document.getElementById('prevClientAttn').textContent = clientAttn ? `Attn: ${clientAttn}` : '';
+
+    // Project info
+    const projectName = document.getElementById('projectName').value || 'Project Name';
+    const servicePeriod = document.getElementById('servicePeriod').value || '-';
+
+    document.getElementById('prevProjectName').textContent = projectName;
+    document.getElementById('prevProjectName2').textContent = projectName;
+    document.getElementById('prevServicePeriod').textContent = servicePeriod;
+    document.getElementById('prevServicePeriod2').textContent = servicePeriod;
+    document.getElementById('prevPONumber').textContent = poNumber ? `PO #: ${poNumber}` : '';
+
+    // Line items
+    const lineItemsBody = document.getElementById('lineItemsBody');
+    lineItemsBody.innerHTML = '';
+
+    // Labor line item - varies by pay type
+    if (totals.payType === 'daily' && totals.workDays > 0) {
+        lineItemsBody.innerHTML += `
+            <tr class="category-row"><td colspan="4">Labor</td></tr>
+            <tr class="item-row">
+                <td>Professional Services — Day Rate</td>
+                <td>${totals.workDays} days</td>
+                <td class="font-mono">$${formatCurrency(totals.dayRate)}</td>
+                <td class="font-mono">$${formatCurrency(totals.laborTotal)}</td>
+            </tr>
+        `;
+    } else if (totals.payType === 'hourly' && totals.totalHours > 0) {
+        lineItemsBody.innerHTML += `
+            <tr class="category-row"><td colspan="4">Labor</td></tr>
+            <tr class="item-row">
+                <td>Professional Services — Hourly Rate</td>
+                <td>${totals.totalHours.toFixed(1)} hours</td>
+                <td class="font-mono">$${formatCurrency(totals.hourlyRate)}/hr</td>
+                <td class="font-mono">$${formatCurrency(totals.laborTotal)}</td>
+            </tr>
+        `;
+    } else if (totals.payType === 'fixed' && totals.fixedAmount > 0) {
+        lineItemsBody.innerHTML += `
+            <tr class="category-row"><td colspan="4">Labor</td></tr>
+            <tr class="item-row">
+                <td>${totals.fixedDescription || 'Project Fee'}</td>
+                <td>1</td>
+                <td class="font-mono">Flat</td>
+                <td class="font-mono">$${formatCurrency(totals.laborTotal)}</td>
+            </tr>
+        `;
+    }
+
+    if (totals.perDiemDays > 0) {
+        lineItemsBody.innerHTML += `
+            <tr class="category-row"><td colspan="4">Per Diem</td></tr>
+            <tr class="item-row">
+                <td>Daily Allowance (flat rate; not itemized)</td>
+                <td>${totals.perDiemDays} days</td>
+                <td class="font-mono">$${formatCurrency(totals.perDiemRate)}</td>
+                <td class="font-mono">$${formatCurrency(totals.perDiemTotal)}</td>
+            </tr>
+        `;
+    }
+
+    if (totals.totalMiles > 0) {
+        lineItemsBody.innerHTML += `
+            <tr class="category-row"><td colspan="4">Mileage Reimbursement</td></tr>
+            <tr class="item-row">
+                <td>Mileage (see attached log)</td>
+                <td>${totals.totalMiles.toFixed(1)} mi</td>
+                <td class="font-mono">$${totals.mileageRate.toFixed(2)}/mi</td>
+                <td class="font-mono">$${formatCurrency(totals.mileageTotal)}</td>
+            </tr>
+        `;
+    }
+
+    if (totals.hotelTotal > 0) {
+        lineItemsBody.innerHTML += `<tr class="category-row"><td colspan="4">Hotel Reimbursement</td></tr>`;
+        if (totals.hotelOutbound > 0) {
+            lineItemsBody.innerHTML += `
+                <tr class="item-row">
+                    <td>Hotel — Outbound Travel Night</td>
+                    <td>1 night</td>
+                    <td>Actual</td>
+                    <td class="font-mono">$${formatCurrency(totals.hotelOutbound)}</td>
+                </tr>
+            `;
+        }
+        if (totals.hotelReturn > 0) {
+            lineItemsBody.innerHTML += `
+                <tr class="item-row">
+                    <td>Hotel — Return Travel Night</td>
+                    <td>1 night</td>
+                    <td>Actual</td>
+                    <td class="font-mono">$${formatCurrency(totals.hotelReturn)}</td>
+                </tr>
+            `;
+        }
+    }
+
+    // Totals
+    const reimbursements = totals.perDiemTotal + totals.mileageTotal + totals.hotelTotal;
+    document.getElementById('prevLaborSubtotal').textContent = formatCurrency(totals.laborTotal);
+    document.getElementById('prevReimbursements').textContent = formatCurrency(reimbursements);
+    document.getElementById('prevGrandTotal').textContent = formatCurrency(totals.grandTotal);
+
+    updateDetailSheet(totals);
+    updateAttachments();
+    updateLiveTotals();
+
+    showToast('Preview updated');
+}
+
+function updateDetailSheet(totals) {
+    const detailHead = document.getElementById('detailSheetHead');
+    const detailBody = document.getElementById('detailSheetBody');
+    const mileageBody = document.getElementById('mileageLogBody');
+    detailBody.innerHTML = '';
+    mileageBody.innerHTML = '';
+
+    const isHourly = totals.payType === 'hourly';
+
+    // Update table header based on pay type
+    if (isHourly) {
+        detailHead.innerHTML = `
+            <tr>
+                <th>Date</th>
+                <th>Type</th>
+                <th class="center">Hours</th>
+                <th class="center">Per Diem</th>
+                <th class="center">Miles</th>
+                <th>Route/Purpose</th>
+                <th class="center">Hotel</th>
+                <th>Notes</th>
+            </tr>
+        `;
+    } else {
+        detailHead.innerHTML = `
+            <tr>
+                <th>Date</th>
+                <th>Type</th>
+                <th class="center">Per Diem</th>
+                <th class="center">Miles</th>
+                <th>Route/Purpose</th>
+                <th class="center">Hotel</th>
+                <th>Notes</th>
+            </tr>
+        `;
+    }
+
+    // Collect daily entries and sort by date
+    const dailyRows = document.querySelectorAll('#dailyEntries .entry-card');
+    const dailyData = [];
+
+    dailyRows.forEach(row => {
+        const date = row.querySelector('.daily-date')?.value || '';
+        const type = row.querySelector('.daily-type')?.value || '';
+        const hours = row.querySelector('.daily-hours')?.value || '';
+        const perDiem = row.querySelector('.daily-perdiem')?.value || '';
+        const hotel = row.querySelector('.daily-hotel')?.value || '';
+        const notes = row.querySelector('.daily-notes')?.value || '';
+
+        if (date || type) {
+            dailyData.push({ date, type, hours, perDiem, hotel, notes });
+        }
+    });
+
+    // Sort by date (ascending)
+    dailyData.sort((a, b) => {
+        if (!a.date) return 1;
+        if (!b.date) return -1;
+        return new Date(a.date) - new Date(b.date);
+    });
+
+    // Render sorted daily entries
+    dailyData.forEach(entry => {
+        if (isHourly) {
+            detailBody.innerHTML += `
+                <tr>
+                    <td>${entry.date ? formatDate(entry.date) : '-'}</td>
+                    <td>${entry.type}</td>
+                    <td class="center">${entry.hours || '-'}</td>
+                    <td class="center">${entry.perDiem}</td>
+                    <td class="center">-</td>
+                    <td>-</td>
+                    <td class="center">${entry.hotel}</td>
+                    <td>${entry.notes}</td>
+                </tr>
+            `;
+        } else {
+            detailBody.innerHTML += `
+                <tr>
+                    <td>${entry.date ? formatDate(entry.date) : '-'}</td>
+                    <td>${entry.type}</td>
+                    <td class="center">${entry.perDiem}</td>
+                    <td class="center">-</td>
+                    <td>-</td>
+                    <td class="center">${entry.hotel}</td>
+                    <td>${entry.notes}</td>
+                </tr>
+            `;
+        }
+    });
+
+    // Collect mileage entries and sort by date
+    const mileageRows = document.querySelectorAll('#mileageEntries .entry-card');
+    let mileageTotal = 0;
+    const mileageData = [];
+
+    mileageRows.forEach(row => {
+        const date = row.querySelector('.mileage-date')?.value || '';
+        const miles = parseFloat(row.querySelector('.mileage-miles')?.value) || 0;
+        const route = row.querySelector('.mileage-route')?.value || '';
+
+        if (date || miles > 0) {
+            mileageTotal += miles;
+            mileageData.push({ date, miles, route });
+        }
+    });
+
+    // Sort by date (ascending)
+    mileageData.sort((a, b) => {
+        if (!a.date) return 1;
+        if (!b.date) return -1;
+        return new Date(a.date) - new Date(b.date);
+    });
+
+    // Render sorted mileage entries
+    mileageData.forEach(entry => {
+        mileageBody.innerHTML += `
+            <tr>
+                <td>${entry.date ? formatDate(entry.date) : '-'}</td>
+                <td>${entry.route || '-'}</td>
+                <td class="right">${entry.miles.toFixed(1)}</td>
+            </tr>
+        `;
+    });
+
+    document.getElementById('mileageLogTotal').textContent = mileageTotal.toFixed(1);
+
+    // Update summary section based on pay type
+    if (totals.payType === 'daily') {
+        document.getElementById('sumLaborLabel').textContent = 'Total Work Days';
+        document.getElementById('sumLaborValue').innerHTML =
+            `<span id="sumWorkDays">${totals.workDays}</span> × $${formatCurrency(totals.dayRate)} = $<span id="sumLaborTotal">${formatCurrency(totals.laborTotal)}</span>`;
+    } else if (totals.payType === 'hourly') {
+        document.getElementById('sumLaborLabel').textContent = 'Total Hours';
+        document.getElementById('sumLaborValue').innerHTML =
+            `<span id="sumWorkDays">${totals.totalHours.toFixed(1)}</span> × $${formatCurrency(totals.hourlyRate)}/hr = $<span id="sumLaborTotal">${formatCurrency(totals.laborTotal)}</span>`;
+    } else if (totals.payType === 'fixed') {
+        document.getElementById('sumLaborLabel').textContent = totals.fixedDescription || 'Fixed Fee';
+        document.getElementById('sumLaborValue').innerHTML =
+            `$<span id="sumLaborTotal">${formatCurrency(totals.laborTotal)}</span>`;
+    }
+
+    document.getElementById('sumPerDiemValue').innerHTML =
+        `<span id="sumPerDiemDays">${totals.perDiemDays}</span> × $${formatCurrency(totals.perDiemRate)} = $<span id="sumPerDiemTotal">${formatCurrency(totals.perDiemTotal)}</span>`;
+
+    document.getElementById('sumMiles').textContent = totals.totalMiles.toFixed(1);
+    document.getElementById('sumMileageRate').textContent = totals.mileageRate.toFixed(2);
+    document.getElementById('sumMileageTotal').textContent = formatCurrency(totals.mileageTotal);
+    document.getElementById('sumHotelTotal').textContent = formatCurrency(totals.hotelTotal);
+    document.getElementById('sumGrandTotal').textContent = formatCurrency(totals.grandTotal);
+}
+
+function updateAttachments() {
+    const attachmentsText = document.getElementById('attachments').value;
+    const list = document.getElementById('attachmentsList');
+
+    list.innerHTML = '<li>Detail Sheet (Page 2)</li>';
+
+    if (attachmentsText.trim()) {
+        attachmentsText.split('\n').filter(a => a.trim()).forEach(att => {
+            list.innerHTML += `<li>${att.trim()}</li>`;
+        });
+    }
+}
+
+// ========== FILE OPERATIONS ==========
+function saveToFile() {
+    saveDailyEntriesFromDOM();
+    saveMileageEntriesFromDOM();
+
+    const data = {
+        version: '1.0',
+        contractor: {
+            name: document.getElementById('contractorName').value,
+            address: document.getElementById('contractorAddress').value,
+            phone: document.getElementById('contractorPhone').value,
+            email: document.getElementById('contractorEmail').value
+        },
+        invoice: {
+            number: document.getElementById('invoiceNumber').value,
+            date: document.getElementById('invoiceDate').value,
+            paymentTerms: document.getElementById('paymentTerms').value,
+            poNumber: document.getElementById('poNumber').value
+        },
+        client: {
+            company: document.getElementById('clientCompany').value,
+            address: document.getElementById('clientAddress').value,
+            attn: document.getElementById('clientAttn').value
+        },
+        project: {
+            name: document.getElementById('projectName').value,
+            servicePeriod: document.getElementById('servicePeriod').value
+        },
+        rates: {
+            payType: document.getElementById('payType').value,
+            dayRate: document.getElementById('dayRate').value,
+            perDiemRate: document.getElementById('perDiemRate').value,
+            hourlyRate: document.getElementById('hourlyRate').value,
+            perDiemRateHourly: document.getElementById('perDiemRateHourly').value,
+            fixedAmount: document.getElementById('fixedAmount').value,
+            fixedDescription: document.getElementById('fixedDescription').value,
+            perDiemRateFixed: document.getElementById('perDiemRateFixed').value,
+            mileage: document.getElementById('mileageRate').value
+        },
+        hotel: {
+            outbound: document.getElementById('hotelOutbound').value,
+            return: document.getElementById('hotelReturn').value
+        },
+        dailyEntries: dailyEntries.map(e => ({
+            date: e.date,
+            type: e.type,
+            perDiem: e.perDiem,
+            hotel: e.hotel,
+            hours: e.hours,
+            notes: e.notes
+        })),
+        mileageEntries: mileageEntries.map(e => ({
+            date: e.date,
+            miles: e.miles,
+            route: e.route
+        })),
+        attachments: document.getElementById('attachments').value
+    };
+
+    const json = JSON.stringify(data, null, 2);
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `invoice-${document.getElementById('invoiceNumber').value || 'draft'}.json`;
+    a.click();
+
+    URL.revokeObjectURL(url);
+    showToast('Invoice saved successfully');
+}
+
+function loadFromFile() {
+    document.getElementById('fileInput').click();
+}
+
+function handleFileLoad(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        try {
+            const data = JSON.parse(e.target.result);
+            populateFormData(data);
+            updatePreview();
+            showToast('Invoice loaded successfully');
+        } catch (err) {
+            showToast('Error loading file: ' + err.message, 'error');
+        }
+    };
+    reader.readAsText(file);
+    event.target.value = '';
+}
+
+function populateFormData(data) {
+    if (data.contractor) {
+        document.getElementById('contractorName').value = data.contractor.name || '';
+        document.getElementById('contractorAddress').value = data.contractor.address || '';
+        document.getElementById('contractorPhone').value = data.contractor.phone || '';
+        document.getElementById('contractorEmail').value = data.contractor.email || '';
+    }
+
+    if (data.invoice) {
+        document.getElementById('invoiceNumber').value = data.invoice.number || '';
+        document.getElementById('invoiceDate').value = data.invoice.date || '';
+        document.getElementById('paymentTerms').value = data.invoice.paymentTerms || 'Net 15';
+        document.getElementById('poNumber').value = data.invoice.poNumber || '';
+    }
+
+    if (data.client) {
+        document.getElementById('clientCompany').value = data.client.company || '';
+        document.getElementById('clientAddress').value = data.client.address || '';
+        document.getElementById('clientAttn').value = data.client.attn || '';
+    }
+
+    if (data.project) {
+        document.getElementById('projectName').value = data.project.name || '';
+        document.getElementById('servicePeriod').value = data.project.servicePeriod || '';
+    }
+
+    if (data.rates) {
+        document.getElementById('payType').value = data.rates.payType || 'daily';
+        document.getElementById('dayRate').value = data.rates.dayRate || '300';
+        document.getElementById('perDiemRate').value = data.rates.perDiemRate || '75';
+        document.getElementById('hourlyRate').value = data.rates.hourlyRate || '50';
+        document.getElementById('perDiemRateHourly').value = data.rates.perDiemRateHourly || '75';
+        document.getElementById('fixedAmount').value = data.rates.fixedAmount || '0';
+        document.getElementById('fixedDescription').value = data.rates.fixedDescription || '';
+        document.getElementById('perDiemRateFixed').value = data.rates.perDiemRateFixed || '75';
+        document.getElementById('mileageRate').value = data.rates.mileage || '0.67';
+        togglePayTypeFields();
+    }
+
+    if (data.hotel) {
+        document.getElementById('hotelOutbound').value = data.hotel.outbound || '';
+        document.getElementById('hotelReturn').value = data.hotel.return || '';
+    }
+
+    if (data.dailyEntries && data.dailyEntries.length > 0) {
+        dailyEntries = data.dailyEntries.map((entry, idx) => ({
+            id: Date.now() + idx,
+            date: entry.date || '',
+            type: entry.type || 'Work',
+            perDiem: entry.perDiem || 'Y',
+            hotel: entry.hotel || 'N',
+            hours: entry.hours || '',
+            notes: entry.notes || ''
+        }));
+        renderDailyEntries();
+    }
+
+    if (data.mileageEntries && data.mileageEntries.length > 0) {
+        mileageEntries = data.mileageEntries.map((entry, idx) => ({
+            id: Date.now() + 1000 + idx,
+            date: entry.date || '',
+            miles: entry.miles || '',
+            route: entry.route || ''
+        }));
+        renderMileageEntries();
+    }
+
+    if (data.attachments) {
+        document.getElementById('attachments').value = data.attachments;
+    }
+}
+
+function clearForm() {
+    if (!confirm('Clear all invoice data? This cannot be undone.')) return;
+
+    document.querySelectorAll('input, textarea').forEach(el => {
+        if (el.type === 'date') {
+            el.valueAsDate = new Date();
+        } else if (el.type === 'number' && el.id === 'mileageRate') {
+            el.value = '0.67';
+        } else if (el.type === 'number' && el.id === 'dayRate') {
+            el.value = '300';
+        } else if (el.type === 'number' && (el.id === 'perDiemRate' || el.id === 'perDiemRateHourly' || el.id === 'perDiemRateFixed')) {
+            el.value = '75';
+        } else if (el.type === 'number' && el.id === 'hourlyRate') {
+            el.value = '50';
+        } else {
+            el.value = '';
+        }
+    });
+    document.getElementById('paymentTerms').value = 'Net 15';
+    document.getElementById('payType').value = 'daily';
+    togglePayTypeFields();
+
+    dailyEntries = [];
+    mileageEntries = [];
+    addDailyEntry();
+    addMileageEntry();
+
+    updatePreview();
+    showToast('Form cleared');
+}
+
+function printInvoice() {
+    updatePreview();
+    setTimeout(() => window.print(), 100);
+}
+
+// ========== AUTO-SAVE ==========
+function autoSave() {
+    saveDailyEntriesFromDOM();
+    saveMileageEntriesFromDOM();
+
+    const data = {
+        version: '1.0',
+        contractor: {
+            name: document.getElementById('contractorName').value,
+            address: document.getElementById('contractorAddress').value,
+            phone: document.getElementById('contractorPhone').value,
+            email: document.getElementById('contractorEmail').value
+        },
+        invoice: {
+            number: document.getElementById('invoiceNumber').value,
+            date: document.getElementById('invoiceDate').value,
+            paymentTerms: document.getElementById('paymentTerms').value,
+            poNumber: document.getElementById('poNumber').value
+        },
+        client: {
+            company: document.getElementById('clientCompany').value,
+            address: document.getElementById('clientAddress').value,
+            attn: document.getElementById('clientAttn').value
+        },
+        project: {
+            name: document.getElementById('projectName').value,
+            servicePeriod: document.getElementById('servicePeriod').value
+        },
+        rates: {
+            mileage: document.getElementById('mileageRate').value
+        },
+        hotel: {
+            outbound: document.getElementById('hotelOutbound').value,
+            return: document.getElementById('hotelReturn').value
+        },
+        dailyEntries: dailyEntries.map(e => ({
+            date: e.date, type: e.type, perDiem: e.perDiem, hotel: e.hotel, notes: e.notes
+        })),
+        mileageEntries: mileageEntries.map(e => ({
+            date: e.date, miles: e.miles, route: e.route
+        })),
+        attachments: document.getElementById('attachments').value
+    };
+
+    localStorage.setItem('invoice-autosave', JSON.stringify(data));
+}
+
+function loadAutoSave() {
+    const saved = localStorage.getItem('invoice-autosave');
+    if (saved) {
+        try {
+            const data = JSON.parse(saved);
+            populateFormData(data);
+            return true;
+        } catch (e) {
+            console.error('Failed to load autosave:', e);
+        }
+    }
+    return false;
+}
+
+// Auto-save every 30 seconds and on input changes
+setInterval(autoSave, 30000);
+document.addEventListener('input', debounce(autoSave, 2000));
+
+// Load autosave on startup if exists
+if (loadAutoSave()) {
+    showToast('Restored previous session');
+}
+
+// ========== KEYBOARD SHORTCUTS ==========
+document.addEventListener('keydown', function(e) {
+    // Ctrl/Cmd + S = Save
+    if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+        e.preventDefault();
+        saveToFile();
+    }
+    // Ctrl/Cmd + P = Print
+    if ((e.ctrlKey || e.metaKey) && e.key === 'p') {
+        e.preventDefault();
+        printInvoice();
+    }
+    // Ctrl/Cmd + O = Open/Load
+    if ((e.ctrlKey || e.metaKey) && e.key === 'o') {
+        e.preventDefault();
+        loadFromFile();
+    }
+});
+
+// ========== EXPORT CSV ==========
+function exportCSV() {
+    saveDailyEntriesFromDOM();
+    saveMileageEntriesFromDOM();
+
+    // Sort by date
+    const sortedDaily = [...dailyEntries].sort((a, b) => {
+        if (!a.date) return 1;
+        if (!b.date) return -1;
+        return new Date(a.date) - new Date(b.date);
+    });
+
+    const payType = getPayType();
+    const showHours = payType === 'hourly';
+
+    let csv = showHours
+        ? 'Date,Type,Hours,Per Diem Eligible,Hotel Night,Notes\n'
+        : 'Date,Type,Per Diem Eligible,Hotel Night,Notes\n';
+    sortedDaily.forEach(entry => {
+        if (showHours) {
+            csv += `${entry.date || ''},${entry.type || ''},${entry.hours || ''},${entry.perDiem || ''},${entry.hotel || ''},"${(entry.notes || '').replace(/"/g, '""')}"\n`;
+        } else {
+            csv += `${entry.date || ''},${entry.type || ''},${entry.perDiem || ''},${entry.hotel || ''},"${(entry.notes || '').replace(/"/g, '""')}"\n`;
+        }
+    });
+
+    csv += '\nMileage Log\nDate,Route/Purpose,Miles\n';
+    const sortedMileage = [...mileageEntries].sort((a, b) => {
+        if (!a.date) return 1;
+        if (!b.date) return -1;
+        return new Date(a.date) - new Date(b.date);
+    });
+    sortedMileage.forEach(entry => {
+        csv += `${entry.date || ''},"${(entry.route || '').replace(/"/g, '""')}",${entry.miles || 0}\n`;
+    });
+
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `invoice-${document.getElementById('invoiceNumber').value || 'detail'}-sheet.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('CSV exported');
+}
