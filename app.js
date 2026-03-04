@@ -845,9 +845,7 @@ function updatePreview() {
 function updateDetailSheet(totals) {
     const detailHead = document.getElementById('detailSheetHead');
     const detailBody = document.getElementById('detailSheetBody');
-    const mileageBody = document.getElementById('mileageLogBody');
     detailBody.innerHTML = '';
-    mileageBody.innerHTML = '';
 
     const isHourly = totals.payType === 'hourly';
 
@@ -877,6 +875,24 @@ function updateDetailSheet(totals) {
         `;
     }
 
+    // Collect mileage entries and build a map by date
+    const mileageRows = document.querySelectorAll('#mileageEntries .entry-card');
+    const mileageByDate = {};
+
+    mileageRows.forEach(row => {
+        const date = row.querySelector('.mileage-date')?.value || '';
+        const miles = parseFloat(row.querySelector('.mileage-miles')?.value) || 0;
+        const route = row.querySelector('.mileage-route')?.value || '';
+
+        if (date && miles > 0) {
+            if (!mileageByDate[date]) {
+                mileageByDate[date] = { miles: 0, routes: [] };
+            }
+            mileageByDate[date].miles += miles;
+            if (route) mileageByDate[date].routes.push(route);
+        }
+    });
+
     // Collect daily entries and sort by date
     const dailyRows = document.querySelectorAll('#dailyEntries .entry-card');
     const dailyData = [];
@@ -889,7 +905,17 @@ function updateDetailSheet(totals) {
         const notes = row.querySelector('.daily-notes')?.value || '';
 
         if (date || type) {
-            dailyData.push({ date, type, hours, perDiem, notes });
+            // Merge mileage data for this date
+            const mileage = mileageByDate[date] || { miles: 0, routes: [] };
+            dailyData.push({
+                date,
+                type,
+                hours,
+                perDiem,
+                notes,
+                miles: mileage.miles,
+                route: mileage.routes.join('; ')
+            });
         }
     });
 
@@ -900,8 +926,11 @@ function updateDetailSheet(totals) {
         return new Date(a.date) - new Date(b.date);
     });
 
-    // Render sorted daily entries
+    // Render sorted daily entries with merged mileage
     const detailRows = dailyData.map(entry => {
+        const milesDisplay = entry.miles > 0 ? entry.miles.toFixed(1) : '-';
+        const routeDisplay = entry.route || '-';
+
         if (isHourly) {
             return `
                 <tr>
@@ -909,8 +938,8 @@ function updateDetailSheet(totals) {
                     <td>${escapeHtml(entry.type)}</td>
                     <td class="center">${escapeHtml(entry.hours || '-')}</td>
                     <td class="center">${escapeHtml(entry.perDiem)}</td>
-                    <td class="center">-</td>
-                    <td>-</td>
+                    <td class="center">${milesDisplay}</td>
+                    <td>${escapeHtml(routeDisplay)}</td>
                     <td>${escapeHtml(entry.notes)}</td>
                 </tr>
             `;
@@ -920,47 +949,13 @@ function updateDetailSheet(totals) {
                 <td>${entry.date ? formatDate(entry.date) : '-'}</td>
                 <td>${escapeHtml(entry.type)}</td>
                 <td class="center">${escapeHtml(entry.perDiem)}</td>
-                <td class="center">-</td>
-                <td>-</td>
+                <td class="center">${milesDisplay}</td>
+                <td>${escapeHtml(routeDisplay)}</td>
                 <td>${escapeHtml(entry.notes)}</td>
             </tr>
         `;
     });
     detailBody.innerHTML = detailRows.join('');
-
-    // Collect mileage entries and sort by date
-    const mileageRows = document.querySelectorAll('#mileageEntries .entry-card');
-    let mileageTotal = 0;
-    const mileageData = [];
-
-    mileageRows.forEach(row => {
-        const date = row.querySelector('.mileage-date')?.value || '';
-        const miles = parseFloat(row.querySelector('.mileage-miles')?.value) || 0;
-        const route = row.querySelector('.mileage-route')?.value || '';
-
-        if (date || miles > 0) {
-            mileageTotal += miles;
-            mileageData.push({ date, miles, route });
-        }
-    });
-
-    // Sort by date (ascending)
-    mileageData.sort((a, b) => {
-        if (!a.date) return 1;
-        if (!b.date) return -1;
-        return new Date(a.date) - new Date(b.date);
-    });
-
-    // Render sorted mileage entries
-    mileageBody.innerHTML = mileageData.map(entry => `
-        <tr>
-            <td>${entry.date ? formatDate(entry.date) : '-'}</td>
-            <td>${escapeHtml(entry.route || '-')}</td>
-            <td class="right">${entry.miles.toFixed(1)}</td>
-        </tr>
-    `).join('');
-
-    document.getElementById('mileageLogTotal').textContent = mileageTotal.toFixed(1);
 
     // Update summary section based on pay type
     if (totals.payType === 'daily') {
