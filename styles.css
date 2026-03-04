@@ -113,7 +113,8 @@ body {
 }
 
 .sidebar {
-    width: 420px;
+    width: 480px;
+    flex-shrink: 0;
     background: var(--sidebar-bg);
     padding: 0;
     overflow-y: auto;
@@ -201,7 +202,7 @@ body {
 
 .preview-area {
     flex: 1;
-    padding: 32px;
+    padding: 20px;
     overflow-y: auto;
     display: flex;
     justify-content: center;
@@ -397,6 +398,7 @@ body {
 .section-header-collapsible {
     justify-content: space-between;
     cursor: pointer;
+    user-select: none;
 }
 
 .section-header-collapsible:hover {
@@ -430,11 +432,15 @@ body {
     transition: transform 0.2s ease;
 }
 
-.collapsed .collapse-icon {
+.section-header-collapsible.collapsed .collapse-icon {
     transform: rotate(-90deg);
 }
 
-.entries-wrapper-collapsed {
+.section-content {
+    transition: none;
+}
+
+.section-content.collapsed {
     display: none;
 }
 
@@ -1239,6 +1245,25 @@ body {
     }
 }
 
+/* ========== MOBILE VIEW TOGGLE ========== */
+.mobile-preview-toggle {
+    display: none;
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    z-index: 100;
+    padding: 14px 24px;
+    font-size: 15px;
+    font-weight: 600;
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-lg);
+}
+
+.mobile-back-btn {
+    display: none;
+    margin-bottom: 16px;
+}
+
 /* ========== RESPONSIVE ========== */
 @media (max-width: 1200px) {
     .app-container {
@@ -1280,6 +1305,43 @@ body {
 
     .preview-area {
         padding: 10px;
+        display: none;
+    }
+
+    .preview-area.mobile-visible {
+        display: flex;
+        flex-direction: column;
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 99;
+        background: var(--app-bg);
+        overflow-y: auto;
+    }
+
+    .mobile-preview-toggle {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .mobile-visible .mobile-back-btn {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        position: sticky;
+        top: 0;
+        background: var(--card-bg);
+        padding: 12px 16px;
+        margin: -10px -10px 10px -10px;
+        border-bottom: 1px solid var(--border-color);
+        z-index: 10;
+    }
+
+    .sidebar.mobile-hidden {
+        display: none;
     }
 
     .invoice-page {

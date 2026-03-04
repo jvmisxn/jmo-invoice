@@ -64,151 +64,176 @@
                 <!-- Tab: Basic Info -->
                 <div id="tab-basic" class="tab-content active" role="tabpanel" aria-labelledby="tab-btn-basic">
                     <div class="form-section">
-                        <div class="section-header">
-                            <span class="section-icon">👤</span>
-                            <h3>Contractor</h3>
+                        <div class="section-header section-header-collapsible" data-section="contractor">
+                            <div class="section-header-left">
+                                <span class="section-icon">👤</span>
+                                <h3>Contractor</h3>
+                            </div>
+                            <svg class="collapse-icon" width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                         </div>
-                        <div class="form-group">
-                            <label for="contractorName">Full Name <span class="required">*</span></label>
-                            <input type="text" id="contractorName" placeholder="John Smith" aria-label="Contractor full name" required>
-                        </div>
-                        <div class="form-group">
-                            <label for="contractorAddress">Address</label>
-                            <textarea id="contractorAddress" placeholder="123 Main Street&#10;City, State ZIP" aria-label="Contractor address"></textarea>
-                        </div>
-                        <div class="form-row">
+                        <div class="section-content" data-section="contractor">
                             <div class="form-group">
-                                <label for="contractorPhone">Phone</label>
-                                <input type="tel" id="contractorPhone" placeholder="(555) 123-4567" aria-label="Contractor phone number">
+                                <label for="contractorName">Full Name <span class="required">*</span></label>
+                                <input type="text" id="contractorName" placeholder="John Smith" aria-label="Contractor full name" required>
                             </div>
                             <div class="form-group">
-                                <label for="contractorEmail">Email</label>
-                                <input type="email" id="contractorEmail" placeholder="john@email.com" aria-label="Contractor email address">
+                                <label for="contractorAddress">Address</label>
+                                <textarea id="contractorAddress" placeholder="123 Main Street&#10;City, State ZIP" aria-label="Contractor address"></textarea>
+                            </div>
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="contractorPhone">Phone</label>
+                                    <input type="tel" id="contractorPhone" placeholder="(555) 123-4567" aria-label="Contractor phone number">
+                                </div>
+                                <div class="form-group">
+                                    <label for="contractorEmail">Email</label>
+                                    <input type="email" id="contractorEmail" placeholder="john@email.com" aria-label="Contractor email address">
+                                </div>
                             </div>
                         </div>
                     </div>
 
                     <div class="form-section">
-                        <div class="section-header">
-                            <span class="section-icon">📄</span>
-                            <h3>Invoice</h3>
+                        <div class="section-header section-header-collapsible" data-section="invoice">
+                            <div class="section-header-left">
+                                <span class="section-icon">📄</span>
+                                <h3>Invoice</h3>
+                            </div>
+                            <svg class="collapse-icon" width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                         </div>
-                        <div class="form-row">
+                        <div class="section-content" data-section="invoice">
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="invoiceNumber">Invoice Number <span class="required">*</span></label>
+                                    <input type="text" id="invoiceNumber" placeholder="INV-2024-001" aria-label="Invoice number" required>
+                                </div>
+                                <div class="form-group">
+                                    <label for="invoiceDate">Date <span class="required">*</span></label>
+                                    <input type="date" id="invoiceDate" aria-label="Invoice date" required>
+                                </div>
+                            </div>
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label>Payment Terms</label>
+                                    <select id="paymentTerms">
+                                        <option value="Net 15">Net 15</option>
+                                        <option value="Net 30">Net 30</option>
+                                        <option value="Due on Receipt">Due on Receipt</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>PO Number</label>
+                                    <input type="text" id="poNumber" placeholder="Optional">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-section">
+                        <div class="section-header section-header-collapsible" data-section="billto">
+                            <div class="section-header-left">
+                                <span class="section-icon">🏢</span>
+                                <h3>Bill To</h3>
+                            </div>
+                            <svg class="collapse-icon" width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                        </div>
+                        <div class="section-content" data-section="billto">
                             <div class="form-group">
-                                <label for="invoiceNumber">Invoice Number <span class="required">*</span></label>
-                                <input type="text" id="invoiceNumber" placeholder="INV-2024-001" aria-label="Invoice number" required>
+                                <label>Company Name</label>
+                                <input type="text" id="clientCompany" placeholder="Client Company, Inc.">
                             </div>
                             <div class="form-group">
-                                <label for="invoiceDate">Date <span class="required">*</span></label>
-                                <input type="date" id="invoiceDate" aria-label="Invoice date" required>
+                                <label>Address</label>
+                                <textarea id="clientAddress" placeholder="456 Corporate Blvd&#10;Suite 200&#10;City, State ZIP"></textarea>
+                            </div>
+                            <div class="form-group">
+                                <label>Attention</label>
+                                <input type="text" id="clientAttn" placeholder="Accounts Payable">
                             </div>
                         </div>
-                        <div class="form-row">
+                    </div>
+
+                    <div class="form-section">
+                        <div class="section-header section-header-collapsible" data-section="project">
+                            <div class="section-header-left">
+                                <span class="section-icon">📁</span>
+                                <h3>Project</h3>
+                            </div>
+                            <svg class="collapse-icon" width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                        </div>
+                        <div class="section-content" data-section="project">
                             <div class="form-group">
-                                <label>Payment Terms</label>
-                                <select id="paymentTerms">
-                                    <option value="Net 15">Net 15</option>
-                                    <option value="Net 30">Net 30</option>
-                                    <option value="Due on Receipt">Due on Receipt</option>
+                                <label>Project Name</label>
+                                <input type="text" id="projectName" placeholder="Project Name">
+                            </div>
+                            <div class="form-group">
+                                <label>Service Period</label>
+                                <input type="text" id="servicePeriod" placeholder="January 1-15, 2024">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-section">
+                        <div class="section-header section-header-collapsible" data-section="rates">
+                            <div class="section-header-left">
+                                <span class="section-icon">💰</span>
+                                <h3>Rates</h3>
+                            </div>
+                            <svg class="collapse-icon" width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                        </div>
+                        <div class="section-content" data-section="rates">
+                            <div class="form-group">
+                                <label for="payType">Pay Type</label>
+                                <select id="payType" aria-label="Payment type">
+                                    <option value="daily">Daily Rate</option>
+                                    <option value="hourly">Hourly Rate</option>
+                                    <option value="fixed">Fixed/Flat Fee</option>
                                 </select>
                             </div>
-                            <div class="form-group">
-                                <label>PO Number</label>
-                                <input type="text" id="poNumber" placeholder="Optional">
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="form-section">
-                        <div class="section-header">
-                            <span class="section-icon">🏢</span>
-                            <h3>Bill To</h3>
-                        </div>
-                        <div class="form-group">
-                            <label>Company Name</label>
-                            <input type="text" id="clientCompany" placeholder="Client Company, Inc.">
-                        </div>
-                        <div class="form-group">
-                            <label>Address</label>
-                            <textarea id="clientAddress" placeholder="456 Corporate Blvd&#10;Suite 200&#10;City, State ZIP"></textarea>
-                        </div>
-                        <div class="form-group">
-                            <label>Attention</label>
-                            <input type="text" id="clientAttn" placeholder="Accounts Payable">
-                        </div>
-                    </div>
-
-                    <div class="form-section">
-                        <div class="section-header">
-                            <span class="section-icon">📁</span>
-                            <h3>Project</h3>
-                        </div>
-                        <div class="form-group">
-                            <label>Project Name</label>
-                            <input type="text" id="projectName" placeholder="Project Name">
-                        </div>
-                        <div class="form-group">
-                            <label>Service Period</label>
-                            <input type="text" id="servicePeriod" placeholder="January 1-15, 2024">
-                        </div>
-                    </div>
-
-                    <div class="form-section">
-                        <div class="section-header">
-                            <span class="section-icon">💰</span>
-                            <h3>Rates</h3>
-                        </div>
-                        <div class="form-group">
-                            <label for="payType">Pay Type</label>
-                            <select id="payType" aria-label="Payment type">
-                                <option value="daily">Daily Rate</option>
-                                <option value="hourly">Hourly Rate</option>
-                                <option value="fixed">Fixed/Flat Fee</option>
-                            </select>
-                        </div>
-                        <div id="dailyRateFields">
-                            <div class="form-row">
-                                <div class="form-group">
-                                    <label for="dayRate">Day Rate ($)</label>
-                                    <input type="number" id="dayRate" step="0.01" value="300" placeholder="300.00" aria-label="Daily rate amount">
-                                </div>
-                                <div class="form-group">
-                                    <label for="perDiemRate">Per Diem ($)</label>
-                                    <input type="number" id="perDiemRate" step="0.01" value="75" placeholder="75.00" aria-label="Per diem amount">
+                            <div id="dailyRateFields">
+                                <div class="form-row">
+                                    <div class="form-group">
+                                        <label for="dayRate">Day Rate ($)</label>
+                                        <input type="number" id="dayRate" step="0.01" value="300" placeholder="300.00" aria-label="Daily rate amount">
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="perDiemRate">Per Diem ($)</label>
+                                        <input type="number" id="perDiemRate" step="0.01" value="75" placeholder="75.00" aria-label="Per diem amount">
+                                    </div>
                                 </div>
                             </div>
-                        </div>
-                        <div id="hourlyRateFields" class="is-hidden">
-                            <div class="form-row">
-                                <div class="form-group">
-                                    <label for="hourlyRate">Hourly Rate ($)</label>
-                                    <input type="number" id="hourlyRate" step="0.01" value="50" placeholder="50.00" aria-label="Hourly rate amount">
-                                </div>
-                                <div class="form-group">
-                                    <label for="perDiemRateHourly">Per Diem ($)</label>
-                                    <input type="number" id="perDiemRateHourly" step="0.01" value="75" placeholder="75.00" aria-label="Per diem amount">
+                            <div id="hourlyRateFields" class="is-hidden">
+                                <div class="form-row">
+                                    <div class="form-group">
+                                        <label for="hourlyRate">Hourly Rate ($)</label>
+                                        <input type="number" id="hourlyRate" step="0.01" value="50" placeholder="50.00" aria-label="Hourly rate amount">
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="perDiemRateHourly">Per Diem ($)</label>
+                                        <input type="number" id="perDiemRateHourly" step="0.01" value="75" placeholder="75.00" aria-label="Per diem amount">
+                                    </div>
                                 </div>
                             </div>
-                        </div>
-                        <div id="fixedRateFields" class="is-hidden">
-                            <div class="form-row">
-                                <div class="form-group">
-                                    <label for="fixedAmount">Fixed Amount ($)</label>
-                                    <input type="number" id="fixedAmount" step="0.01" value="0" placeholder="5000.00" aria-label="Fixed fee amount">
+                            <div id="fixedRateFields" class="is-hidden">
+                                <div class="form-row">
+                                    <div class="form-group">
+                                        <label for="fixedAmount">Fixed Amount ($)</label>
+                                        <input type="number" id="fixedAmount" step="0.01" value="0" placeholder="5000.00" aria-label="Fixed fee amount">
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="fixedDescription">Description</label>
+                                        <input type="text" id="fixedDescription" placeholder="Project completion" aria-label="Fixed fee description">
+                                    </div>
                                 </div>
                                 <div class="form-group">
-                                    <label for="fixedDescription">Description</label>
-                                    <input type="text" id="fixedDescription" placeholder="Project completion" aria-label="Fixed fee description">
+                                    <label for="perDiemRateFixed">Per Diem ($)</label>
+                                    <input type="number" id="perDiemRateFixed" step="0.01" value="75" placeholder="75.00" aria-label="Per diem amount">
                                 </div>
                             </div>
                             <div class="form-group">
-                                <label for="perDiemRateFixed">Per Diem ($)</label>
-                                <input type="number" id="perDiemRateFixed" step="0.01" value="75" placeholder="75.00" aria-label="Per diem amount">
+                                <label for="mileageRate">Mileage Rate ($/mile)</label>
+                                <input type="number" id="mileageRate" step="0.01" value="0.67" placeholder="0.67" aria-label="Mileage reimbursement rate">
                             </div>
-                        </div>
-                        <div class="form-group">
-                            <label for="mileageRate">Mileage Rate ($/mile)</label>
-                            <input type="number" id="mileageRate" step="0.01" value="0.67" placeholder="0.67" aria-label="Mileage reimbursement rate">
                         </div>
                     </div>
                 </div>
@@ -217,77 +242,85 @@
                 <div id="tab-details" class="tab-content" role="tabpanel" aria-labelledby="tab-btn-details" hidden>
                     <!-- Date Range Auto-Fill -->
                     <div class="form-section">
-                        <div class="section-header">
-                            <span class="section-icon">⚡</span>
-                            <h3>Quick Fill Date Range</h3>
+                        <div class="section-header section-header-collapsible" data-section="quickfill">
+                            <div class="section-header-left">
+                                <span class="section-icon">⚡</span>
+                                <h3>Quick Fill Date Range</h3>
+                            </div>
+                            <svg class="collapse-icon" width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                         </div>
-                        <div class="info-card">
-                            <div class="form-row">
-                                <div class="form-group mb-0">
-                                    <label>Start Date</label>
-                                    <input type="date" id="rangeStartDate" aria-label="Start date for auto-fill">
+                        <div class="section-content" data-section="quickfill">
+                            <div class="info-card">
+                                <div class="form-row">
+                                    <div class="form-group mb-0">
+                                        <label>Start Date</label>
+                                        <input type="date" id="rangeStartDate" aria-label="Start date for auto-fill">
+                                    </div>
+                                    <div class="form-group mb-0">
+                                        <label>End Date</label>
+                                        <input type="date" id="rangeEndDate" aria-label="End date for auto-fill">
+                                    </div>
                                 </div>
-                                <div class="form-group mb-0">
-                                    <label>End Date</label>
-                                    <input type="date" id="rangeEndDate" aria-label="End date for auto-fill">
+                                <div class="form-row mt-12">
+                                    <div class="form-group mb-0">
+                                        <label>Day Type</label>
+                                        <select id="rangeDayType" aria-label="Type of days to generate">
+                                            <option value="Work">Work Days</option>
+                                            <option value="Travel">Travel Days</option>
+                                            <option value="Mixed">Travel + Work + Travel</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group mb-0">
+                                        <label>Include Weekends?</label>
+                                        <select id="rangeWeekends" aria-label="Include weekends">
+                                            <option value="no">No (Mon-Fri only)</option>
+                                            <option value="yes">Yes (All days)</option>
+                                        </select>
+                                    </div>
                                 </div>
-                            </div>
-                            <div class="form-row mt-12">
-                                <div class="form-group mb-0">
-                                    <label>Day Type</label>
-                                    <select id="rangeDayType" aria-label="Type of days to generate">
-                                        <option value="Work">Work Days</option>
-                                        <option value="Travel">Travel Days</option>
-                                        <option value="Mixed">Travel + Work + Travel</option>
-                                    </select>
+                                <div class="mt-12">
+                                    <button class="btn btn-primary btn-sm w-full" id="generateDateRangeBtn">
+                                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                                        Generate Days
+                                    </button>
                                 </div>
-                                <div class="form-group mb-0">
-                                    <label>Include Weekends?</label>
-                                    <select id="rangeWeekends" aria-label="Include weekends">
-                                        <option value="no">No (Mon-Fri only)</option>
-                                        <option value="yes">Yes (All days)</option>
-                                    </select>
-                                </div>
-                            </div>
-                            <div class="mt-12">
-                                <button class="btn btn-primary btn-sm w-full" id="generateDateRangeBtn">
-                                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-                                    Generate Days
-                                </button>
                             </div>
                         </div>
                     </div>
 
                     <div class="form-section">
-                        <div class="section-header">
-                            <span class="section-icon">📅</span>
-                            <h3>Daily Activity Log</h3>
+                        <div class="section-header section-header-collapsible" data-section="dailylog">
+                            <div class="section-header-left">
+                                <span class="section-icon">📅</span>
+                                <h3>Daily Activity Log</h3>
+                            </div>
+                            <svg class="collapse-icon" width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                         </div>
-                        <p class="text-muted form-note">
-                            Add each work or travel day. Per diem eligibility and totals are calculated automatically.
-                        </p>
-                        <div id="dailyEntries"></div>
-                        <button class="add-entry-btn" id="addDailyEntryBtn" aria-label="Add a new day entry">
-                            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
-                            Add Day
-                        </button>
+                        <div class="section-content" data-section="dailylog">
+                            <p class="text-muted form-note">
+                                Add each work or travel day. Per diem eligibility and totals are calculated automatically.
+                            </p>
+                            <div id="dailyEntries"></div>
+                            <button class="add-entry-btn" id="addDailyEntryBtn" aria-label="Add a new day entry">
+                                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
+                                Add Day
+                            </button>
+                        </div>
                     </div>
                 </div>
 
                 <!-- Tab: Expenses -->
                 <div id="tab-expenses" class="tab-content" role="tabpanel" aria-labelledby="tab-btn-expenses" hidden>
                     <div class="form-section">
-                        <div class="section-header section-header-collapsible" id="mileageHeader">
+                        <div class="section-header section-header-collapsible" id="mileageHeader" data-section="mileage">
                             <div class="section-header-left">
                                 <span class="section-icon">🚗</span>
                                 <h3>Mileage Log</h3>
                                 <span class="section-summary" id="mileageSummary"></span>
                             </div>
-                            <button type="button" class="btn btn-ghost btn-icon collapse-toggle" id="mileageCollapseBtn" title="Expand/Collapse">
-                                <svg class="collapse-icon" width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                            </button>
+                            <svg class="collapse-icon" width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                         </div>
-                        <div id="mileageEntriesWrapper">
+                        <div class="section-content" id="mileageEntriesWrapper" data-section="mileage">
                             <div id="mileageEntries"></div>
                             <button class="add-entry-btn" id="addMileageEntryBtn">
                                 <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
@@ -297,28 +330,38 @@
                     </div>
 
                     <div class="form-section">
-                        <div class="section-header">
-                            <span class="section-icon">🏨</span>
-                            <h3>Hotel Stays</h3>
+                        <div class="section-header section-header-collapsible" data-section="hotel">
+                            <div class="section-header-left">
+                                <span class="section-icon">🏨</span>
+                                <h3>Hotel Stays</h3>
+                            </div>
+                            <svg class="collapse-icon" width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                         </div>
-                        <p class="text-muted form-note">
-                            Add each hotel stay with check-in/check-out dates and total cost. Receipts required.
-                        </p>
-                        <div id="hotelEntries"></div>
-                        <button class="add-entry-btn" id="addHotelEntryBtn">
-                            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
-                            Add Hotel Stay
-                        </button>
+                        <div class="section-content" data-section="hotel">
+                            <p class="text-muted form-note">
+                                Add each hotel stay with check-in/check-out dates and total cost. Receipts required.
+                            </p>
+                            <div id="hotelEntries"></div>
+                            <button class="add-entry-btn" id="addHotelEntryBtn">
+                                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
+                                Add Hotel Stay
+                            </button>
+                        </div>
                     </div>
 
                     <div class="form-section">
-                        <div class="section-header">
-                            <span class="section-icon">📎</span>
-                            <h3>Attachments</h3>
+                        <div class="section-header section-header-collapsible" data-section="attachments">
+                            <div class="section-header-left">
+                                <span class="section-icon">📎</span>
+                                <h3>Attachments</h3>
+                            </div>
+                            <svg class="collapse-icon" width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                         </div>
-                        <div class="form-group">
-                            <label>List attachments (one per line)</label>
-                            <textarea id="attachments" placeholder="Hotel Folio - Outbound&#10;Hotel Folio - Return&#10;Mileage Log"></textarea>
+                        <div class="section-content" data-section="attachments">
+                            <div class="form-group">
+                                <label>List attachments (one per line)</label>
+                                <textarea id="attachments" placeholder="Hotel Folio - Outbound&#10;Hotel Folio - Return&#10;Mileage Log"></textarea>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -352,8 +395,18 @@
             </div>
         </div>
 
+        <!-- Mobile Preview Toggle -->
+        <button type="button" class="btn btn-primary mobile-preview-toggle" id="mobilePreviewBtn">
+            <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+            View Invoice
+        </button>
+
         <!-- PREVIEW AREA -->
-        <div class="preview-area">
+        <div class="preview-area" id="previewArea">
+            <button type="button" class="btn btn-secondary mobile-back-btn" id="mobileBackBtn">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+                Back to Form
+            </button>
             <div class="invoice-wrapper" id="invoicePreview">
                 <!-- Page 1: Invoice -->
                 <div class="invoice-page" id="invoicePage1">

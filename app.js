@@ -48,12 +48,23 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('addMileageEntryBtn')?.addEventListener('click', addMileageEntry);
     document.getElementById('addHotelEntryBtn')?.addEventListener('click', addHotelEntry);
 
-    // Mileage collapse toggle
+    // Mileage collapse toggle (special handling for summary)
     document.getElementById('mileageHeader')?.addEventListener('click', toggleMileageCollapse);
     document.getElementById('mileageCollapseBtn')?.addEventListener('click', (e) => {
         e.stopPropagation();
         toggleMileageCollapse();
     });
+
+    // Generic section collapse toggle
+    document.querySelectorAll('.section-header-collapsible[data-section]').forEach(header => {
+        // Skip mileage - it has special handling
+        if (header.id === 'mileageHeader') return;
+        header.addEventListener('click', () => toggleSection(header.dataset.section));
+    });
+
+    // Mobile preview toggle
+    document.getElementById('mobilePreviewBtn')?.addEventListener('click', showMobilePreview);
+    document.getElementById('mobileBackBtn')?.addEventListener('click', hideMobilePreview);
 
     // Tab click handling
     document.querySelectorAll('.tab[role="tab"]').forEach(tab => {
@@ -493,10 +504,10 @@ function toggleMileageCollapse() {
 
     if (mileageCollapsed) {
         header?.classList.add('collapsed');
-        wrapper?.classList.add('entries-wrapper-collapsed');
+        wrapper?.classList.add('collapsed');
     } else {
         header?.classList.remove('collapsed');
-        wrapper?.classList.remove('entries-wrapper-collapsed');
+        wrapper?.classList.remove('collapsed');
     }
     updateMileageSummary();
 }
@@ -522,6 +533,29 @@ function updateMileageSummary() {
             summaryEl.textContent = '';
         }
     }
+}
+
+// ========== SECTION COLLAPSE ==========
+function toggleSection(sectionName) {
+    const header = document.querySelector(`.section-header-collapsible[data-section="${sectionName}"]`);
+    const content = document.querySelector(`.section-content[data-section="${sectionName}"]`);
+
+    if (header && content) {
+        header.classList.toggle('collapsed');
+        content.classList.toggle('collapsed');
+    }
+}
+
+// ========== MOBILE PREVIEW ==========
+function showMobilePreview() {
+    updatePreview();
+    document.getElementById('previewArea')?.classList.add('mobile-visible');
+    document.getElementById('mobilePreviewBtn')?.style.setProperty('display', 'none');
+}
+
+function hideMobilePreview() {
+    document.getElementById('previewArea')?.classList.remove('mobile-visible');
+    document.getElementById('mobilePreviewBtn')?.style.setProperty('display', '');
 }
 
 // ========== HOTEL ENTRIES ==========
