@@ -734,11 +734,17 @@ function updatePreview() {
     }
 
     const clientCompany = document.getElementById('clientCompany').value || 'Client Company';
-    const clientAddress = document.getElementById('clientAddress').value || 'Client Address';
+    const clientAddress = document.getElementById('clientAddress').value;
     const clientAttn = document.getElementById('clientAttn').value;
 
     document.getElementById('prevClientCompany').textContent = clientCompany;
-    setMultilineText(document.getElementById('prevClientAddress'), clientAddress);
+    const clientAddressEl = document.getElementById('prevClientAddress');
+    if (clientAddress) {
+        setMultilineText(clientAddressEl, clientAddress);
+        clientAddressEl.style.display = '';
+    } else {
+        clientAddressEl.style.display = 'none';
+    }
     document.getElementById('prevClientAttn').textContent = clientAttn ? `Attn: ${clientAttn}` : '';
 
     const projectName = document.getElementById('projectName').value || 'Project Name';
