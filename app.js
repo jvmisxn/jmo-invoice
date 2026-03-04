@@ -251,7 +251,8 @@ function saveDailyEntriesFromDOM() {
             entry.date = row.querySelector('.daily-date')?.value || '';
             entry.type = row.querySelector('.daily-type')?.value || 'Work';
             entry.perDiem = row.querySelector('.daily-perdiem')?.value || 'Y';
-            entry.hours = row.querySelector('.daily-hours')?.value || '';
+            entry.clockIn = row.querySelector('.daily-clockin')?.value || '';
+            entry.clockOut = row.querySelector('.daily-clockout')?.value || '';
             entry.miles = row.querySelector('.daily-miles')?.value || '';
             entry.hotel = row.querySelector('.daily-hotel')?.value || '';
             entry.notes = row.querySelector('.daily-notes')?.value || '';
@@ -259,10 +260,20 @@ function saveDailyEntriesFromDOM() {
     });
 }
 
+function calculateHoursFromClock(clockIn, clockOut) {
+    if (!clockIn || !clockOut) return 0;
+    const [inH, inM] = clockIn.split(':').map(Number);
+    const [outH, outM] = clockOut.split(':').map(Number);
+    let hours = (outH + outM / 60) - (inH + inM / 60);
+    // Handle overnight shifts
+    if (hours < 0) hours += 24;
+    return Math.round(hours * 100) / 100;
+}
+
 function addDailyEntry() {
     saveDailyEntriesFromDOM();
     const id = Date.now();
-    dailyEntries.push({ id, date: '', type: 'Work', perDiem: 'Y', hours: '', miles: '', hotel: '', notes: '' });
+    dailyEntries.push({ id, date: '', type: 'Work', perDiem: 'Y', clockIn: '', clockOut: '', miles: '', hotel: '', notes: '' });
     renderDailyEntries();
 }
 
@@ -329,7 +340,8 @@ function generateDateRange() {
             date: date.toISOString().split('T')[0],
             type: type,
             perDiem: 'Y',
-            hours: '',
+            clockIn: '',
+            clockOut: '',
             miles: '',
             hotel: '',
             notes: notes
@@ -391,17 +403,21 @@ function renderDailyEntryCard(entry, idx) {
                     </select>
                 </div>
                 <div class="form-group">
-                    <label>Hours</label>
-                    <input type="number" class="daily-hours" step="0.25" min="0" max="24" value="${escapeAttr(entry.hours || '')}" placeholder="-">
-                </div>
-            </div>
-            <div class="form-row" style="grid-template-columns: 1fr 1fr 1fr; margin-top: 8px;">
-                <div class="form-group">
                     <label>Per Diem</label>
                     <select class="daily-perdiem">
                         <option value="Y" ${entry.perDiem === 'Y' ? 'selected' : ''}>Yes</option>
                         <option value="N" ${entry.perDiem === 'N' ? 'selected' : ''}>No</option>
                     </select>
+                </div>
+            </div>
+            <div class="form-row" style="grid-template-columns: 1fr 1fr 1fr 1fr; margin-top: 8px;">
+                <div class="form-group">
+                    <label>Clock In</label>
+                    <input type="time" class="daily-clockin" value="${escapeAttr(entry.clockIn || '')}">
+                </div>
+                <div class="form-group">
+                    <label>Clock Out</label>
+                    <input type="time" class="daily-clockout" value="${escapeAttr(entry.clockOut || '')}">
                 </div>
                 <div class="form-group">
                     <label>Miles</label>
@@ -461,7 +477,9 @@ function calculateTotals() {
     dailyRows.forEach(row => {
         const type = row.querySelector('.daily-type')?.value;
         const perDiem = row.querySelector('.daily-perdiem')?.value;
-        const hours = parseFloat(row.querySelector('.daily-hours')?.value) || 0;
+        const clockIn = row.querySelector('.daily-clockin')?.value || '';
+        const clockOut = row.querySelector('.daily-clockout')?.value || '';
+        const hours = calculateHoursFromClock(clockIn, clockOut);
         const miles = parseFloat(row.querySelector('.daily-miles')?.value) || 0;
         const hotel = parseFloat(row.querySelector('.daily-hotel')?.value) || 0;
 
@@ -692,19 +710,21 @@ function updateDetailSheet(totals) {
     dailyRows.forEach(row => {
         const date = row.querySelector('.daily-date')?.value || '';
         const type = row.querySelector('.daily-type')?.value || '';
-        const hours = row.querySelector('.daily-hours')?.value || '';
+        const clockIn = row.querySelector('.daily-clockin')?.value || '';
+        const clockOut = row.querySelector('.daily-clockout')?.value || '';
+        const hours = calculateHoursFromClock(clockIn, clockOut);
         const perDiem = row.querySelector('.daily-perdiem')?.value || '';
         const miles = parseFloat(row.querySelector('.daily-miles')?.value) || 0;
         const hotel = parseFloat(row.querySelector('.daily-hotel')?.value) || 0;
         const notes = row.querySelector('.daily-notes')?.value || '';
 
         if (date || type) {
-            dailyData.push({ date, type, hours, perDiem, miles, hotel, notes });
+            dailyData.push({ date, type, clockIn, clockOut, hours, perDiem, miles, hotel, notes });
         }
     });
 
-    // Check if any entry has hours filled in
-    const hasHours = dailyData.some(entry => entry.hours && parseFloat(entry.hours) > 0);
+    // Check if any entry has hours filled in (calculated from clock times)
+    const hasHours = dailyData.some(entry => entry.hours > 0);
 
     // Update table header - show Hours column if any entry has hours
     if (hasHours) {
@@ -744,7 +764,7 @@ function updateDetailSheet(totals) {
         const milesDisplay = entry.miles > 0 ? entry.miles.toFixed(1) : '-';
         const hotelDisplay = entry.hotel > 0 ? `$${formatCurrency(entry.hotel)}` : '-';
         const notesDisplay = entry.notes || '-';
-        const hoursDisplay = entry.hours ? entry.hours : '-';
+        const hoursDisplay = entry.hours > 0 ? entry.hours.toFixed(1) : '-';
 
         if (hasHours) {
             return `
@@ -820,7 +840,7 @@ function updateAttachments() {
 // ========== FILE OPERATIONS ==========
 function collectFormData() {
     return {
-        version: '2.0',
+        version: '3.1',
         contractor: {
             name: document.getElementById('contractorName').value,
             address: document.getElementById('contractorAddress').value,
@@ -860,7 +880,8 @@ function collectFormData() {
             date: e.date,
             type: e.type,
             perDiem: e.perDiem,
-            hours: e.hours,
+            clockIn: e.clockIn,
+            clockOut: e.clockOut,
             miles: e.miles,
             hotel: e.hotel,
             notes: e.notes
@@ -979,7 +1000,8 @@ function populateFormData(data) {
                 date: entry.date || '',
                 type: entry.type || 'Work',
                 perDiem: entry.perDiem || 'Y',
-                hours: entry.hours || '',
+                clockIn: entry.clockIn || '',
+                clockOut: entry.clockOut || '',
                 miles: entry.miles || '',
                 hotel: entry.hotel || '',
                 notes: notes
@@ -1129,16 +1151,17 @@ function exportCSV() {
         return new Date(a.date) - new Date(b.date);
     });
 
-    // Check if any entry has hours
-    const hasHours = sortedDaily.some(entry => entry.hours && parseFloat(entry.hours) > 0);
+    // Check if any entry has clock times (and thus hours)
+    const hasHours = sortedDaily.some(entry => entry.clockIn && entry.clockOut);
 
     // Include miles, hotel, and notes in daily entries
     let csv = hasHours
-        ? 'Date,Type,Hours,Per Diem,Miles,Hotel,Notes\n'
+        ? 'Date,Type,Clock In,Clock Out,Hours,Per Diem,Miles,Hotel,Notes\n'
         : 'Date,Type,Per Diem,Miles,Hotel,Notes\n';
     sortedDaily.forEach(entry => {
+        const hours = calculateHoursFromClock(entry.clockIn, entry.clockOut);
         if (hasHours) {
-            csv += `${entry.date || ''},${entry.type || ''},${entry.hours || ''},${entry.perDiem || ''},${entry.miles || 0},${entry.hotel || 0},"${(entry.notes || '').replace(/"/g, '""')}"\n`;
+            csv += `${entry.date || ''},${entry.type || ''},${entry.clockIn || ''},${entry.clockOut || ''},${hours > 0 ? hours.toFixed(1) : ''},${entry.perDiem || ''},${entry.miles || 0},${entry.hotel || 0},"${(entry.notes || '').replace(/"/g, '""')}"\n`;
         } else {
             csv += `${entry.date || ''},${entry.type || ''},${entry.perDiem || ''},${entry.miles || 0},${entry.hotel || 0},"${(entry.notes || '').replace(/"/g, '""')}"\n`;
         }
