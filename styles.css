@@ -592,6 +592,63 @@ body {
     margin-bottom: 12px;
 }
 
+.entry-collapse-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 4px 8px;
+    margin: -4px -8px;
+    border-radius: var(--radius-sm);
+    font-family: inherit;
+    color: var(--text-primary);
+    transition: var(--transition);
+}
+
+.entry-collapse-toggle:hover {
+    background: var(--gray-100);
+}
+
+.collapse-chevron {
+    transition: transform 0.2s ease;
+    color: var(--text-muted);
+    flex-shrink: 0;
+}
+
+.entry-card.collapsed .collapse-chevron {
+    transform: rotate(-90deg);
+}
+
+.entry-title {
+    font-weight: 600;
+    font-size: 14px;
+}
+
+.entry-summary {
+    font-size: 12px;
+    color: var(--text-muted);
+    font-weight: 400;
+    margin-left: 4px;
+}
+
+.entry-card:not(.collapsed) .entry-summary {
+    display: none;
+}
+
+.entry-card-body {
+    transition: none;
+}
+
+.entry-card.collapsed .entry-card-body {
+    display: none;
+}
+
+.entry-card.collapsed .entry-card-header {
+    margin-bottom: 0;
+}
+
 .entry-card-title {
     font-weight: 600;
     font-size: 14px;

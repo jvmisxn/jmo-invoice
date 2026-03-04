@@ -67,10 +67,17 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
 
-    // Dynamic row actions (remove buttons)
+    // Dynamic row actions (remove buttons and collapse toggle)
     document.getElementById('dailyEntries')?.addEventListener('click', (e) => {
-        const btn = e.target.closest('[data-action="remove-daily"]');
-        if (btn) removeDailyEntry(Number(btn.dataset.id));
+        const removeBtn = e.target.closest('[data-action="remove-daily"]');
+        if (removeBtn) {
+            removeDailyEntry(Number(removeBtn.dataset.id));
+            return;
+        }
+        const collapseBtn = e.target.closest('[data-action="toggle-collapse"]');
+        if (collapseBtn) {
+            toggleEntryCollapse(Number(collapseBtn.dataset.id));
+        }
     });
 
     // Listen for system theme changes
@@ -367,17 +374,40 @@ function removeDailyEntry(id) {
     updateLiveTotals();
 }
 
+function toggleEntryCollapse(id) {
+    saveDailyEntriesFromDOM();
+    const entry = dailyEntries.find(e => e.id === id);
+    if (entry) {
+        entry.collapsed = !entry.collapsed;
+        const card = document.querySelector(`.entry-card[data-id="${id}"]`);
+        if (card) {
+            card.classList.toggle('collapsed', entry.collapsed);
+            // Update summary when collapsing
+            const summaryEl = card.querySelector('.entry-summary');
+            if (summaryEl) {
+                summaryEl.textContent = formatEntrySummary(entry);
+            }
+        }
+    }
+}
+
 function trashIconSvg() {
     return '<svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>';
 }
 
-function renderEntryHeader(title, index, action, id) {
+function chevronSvg() {
+    return '<svg class="collapse-chevron" width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>';
+}
+
+function renderEntryHeader(title, index, action, id, summary = '') {
     return `
         <div class="entry-card-header">
-            <div class="entry-card-title">
+            <button type="button" class="entry-collapse-toggle" data-action="toggle-collapse" data-id="${id}" title="Collapse/Expand">
+                ${chevronSvg()}
                 <span class="entry-badge">${index + 1}</span>
-                ${title}
-            </div>
+                <span class="entry-title">${title}</span>
+                <span class="entry-summary">${summary}</span>
+            </button>
             <button class="btn btn-ghost btn-icon" type="button" data-action="${action}" data-id="${id}" title="Remove">
                 ${trashIconSvg()}
             </button>
@@ -385,52 +415,74 @@ function renderEntryHeader(title, index, action, id) {
     `;
 }
 
+function formatEntrySummary(entry) {
+    const parts = [];
+    if (entry.date) {
+        const d = new Date(entry.date + 'T00:00:00');
+        parts.push(d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
+    }
+    if (entry.type) parts.push(entry.type);
+    if (entry.clockIn && entry.clockOut) {
+        const hours = calculateHoursFromClock(entry.clockIn, entry.clockOut);
+        if (hours > 0) parts.push(`${hours.toFixed(1)}h`);
+    }
+    if (entry.miles) parts.push(`${entry.miles}mi`);
+    if (entry.hotel) parts.push(`$${entry.hotel}`);
+    return parts.length > 0 ? parts.join(' · ') : '';
+}
+
 function renderDailyEntryCard(entry, idx) {
+    const summary = formatEntrySummary(entry);
+    const isCollapsed = entry.collapsed ? 'collapsed' : '';
     return `
-        <div class="entry-card" data-id="${entry.id}">
-            ${renderEntryHeader('Day Entry', idx, 'remove-daily', entry.id)}
-            <div class="form-row" style="grid-template-columns: 1fr 1fr 1fr;">
-                <div class="form-group">
-                    <label>Date</label>
-                    <input type="date" class="daily-date" value="${escapeAttr(entry.date || '')}">
+        <div class="entry-card ${isCollapsed}" data-id="${entry.id}">
+            ${renderEntryHeader('Day Entry', idx, 'remove-daily', entry.id, summary)}
+            <div class="entry-card-body">
+                <div class="form-row" style="grid-template-columns: 1fr 1fr 1fr;">
+                    <div class="form-group">
+                        <label>Date</label>
+                        <input type="date" class="daily-date" value="${escapeAttr(entry.date || '')}">
+                    </div>
+                    <div class="form-group">
+                        <label>Type</label>
+                        <select class="daily-type">
+                            <option value="Work" ${entry.type === 'Work' ? 'selected' : ''}>Work</option>
+                            <option value="Travel" ${entry.type === 'Travel' ? 'selected' : ''}>Travel</option>
+                            <option value="Off" ${entry.type === 'Off' ? 'selected' : ''}>Off</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Per Diem</label>
+                        <select class="daily-perdiem">
+                            <option value="Y" ${entry.perDiem === 'Y' ? 'selected' : ''}>Yes</option>
+                            <option value="N" ${entry.perDiem === 'N' ? 'selected' : ''}>No</option>
+                        </select>
+                    </div>
                 </div>
-                <div class="form-group">
-                    <label>Type</label>
-                    <select class="daily-type">
-                        <option value="Work" ${entry.type === 'Work' ? 'selected' : ''}>Work</option>
-                        <option value="Travel" ${entry.type === 'Travel' ? 'selected' : ''}>Travel</option>
-                        <option value="Off" ${entry.type === 'Off' ? 'selected' : ''}>Off</option>
-                    </select>
+                <div class="form-row" style="grid-template-columns: 1fr 1fr; margin-top: 8px;">
+                    <div class="form-group">
+                        <label>Clock In</label>
+                        <input type="time" class="daily-clockin" value="${escapeAttr(entry.clockIn || '')}">
+                    </div>
+                    <div class="form-group">
+                        <label>Clock Out</label>
+                        <input type="time" class="daily-clockout" value="${escapeAttr(entry.clockOut || '')}">
+                    </div>
                 </div>
-                <div class="form-group">
-                    <label>Per Diem</label>
-                    <select class="daily-perdiem">
-                        <option value="Y" ${entry.perDiem === 'Y' ? 'selected' : ''}>Yes</option>
-                        <option value="N" ${entry.perDiem === 'N' ? 'selected' : ''}>No</option>
-                    </select>
+                <div class="form-row" style="grid-template-columns: 1fr 1fr; margin-top: 8px;">
+                    <div class="form-group">
+                        <label>Miles</label>
+                        <input type="number" class="daily-miles" step="0.1" min="0" value="${escapeAttr(entry.miles || '')}" placeholder="0">
+                    </div>
+                    <div class="form-group">
+                        <label>Hotel ($)</label>
+                        <input type="number" class="daily-hotel" step="0.01" min="0" value="${escapeAttr(entry.hotel || '')}" placeholder="0">
+                    </div>
                 </div>
-            </div>
-            <div class="form-row" style="grid-template-columns: 1fr 1fr 1fr 1fr; margin-top: 8px;">
-                <div class="form-group">
-                    <label>Clock In</label>
-                    <input type="time" class="daily-clockin" value="${escapeAttr(entry.clockIn || '')}">
+                <div class="form-group" style="margin-top: 8px;">
+                    <label>Notes</label>
+                    <input type="text" class="daily-notes" value="${escapeAttr(entry.notes || '')}" placeholder="Route, purpose, or other notes">
                 </div>
-                <div class="form-group">
-                    <label>Clock Out</label>
-                    <input type="time" class="daily-clockout" value="${escapeAttr(entry.clockOut || '')}">
-                </div>
-                <div class="form-group">
-                    <label>Miles</label>
-                    <input type="number" class="daily-miles" step="0.1" min="0" value="${escapeAttr(entry.miles || '')}" placeholder="0">
-                </div>
-                <div class="form-group">
-                    <label>Hotel ($)</label>
-                    <input type="number" class="daily-hotel" step="0.01" min="0" value="${escapeAttr(entry.hotel || '')}" placeholder="0">
-                </div>
-            </div>
-            <div class="form-group" style="margin-top: 8px;">
-                <label>Notes</label>
-                <input type="text" class="daily-notes" value="${escapeAttr(entry.notes || '')}" placeholder="Route, purpose, or other notes">
             </div>
         </div>
     `;
