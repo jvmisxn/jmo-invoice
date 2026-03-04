@@ -1,5 +1,5 @@
 {
-  "version": "2.0",
+  "version": "3.0",
   "contractor": {
     "name": "",
     "address": "",
@@ -19,7 +19,9 @@
   },
   "project": {
     "name": "",
-    "servicePeriod": ""
+    "servicePeriod": "",
+    "showMileage": true,
+    "showHotel": true
   },
   "rates": {
     "payType": "daily",

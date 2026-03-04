@@ -58,7 +58,7 @@
                 <div class="tabs" role="tablist" aria-label="Invoice sections">
                     <button type="button" class="tab active" id="tab-btn-basic" role="tab" aria-selected="true" aria-controls="tab-basic" data-tab="basic">Details</button>
                     <button type="button" class="tab" id="tab-btn-details" role="tab" aria-selected="false" aria-controls="tab-details" tabindex="-1" data-tab="details">Schedule</button>
-                    <button type="button" class="tab" id="tab-btn-expenses" role="tab" aria-selected="false" aria-controls="tab-expenses" tabindex="-1" data-tab="expenses">Expenses</button>
+                    <button type="button" class="tab" id="tab-btn-expenses" role="tab" aria-selected="false" aria-controls="tab-expenses" tabindex="-1" data-tab="expenses">Extras</button>
                 </div>
 
                 <!-- Tab: Basic Info -->
@@ -169,6 +169,18 @@
                             <div class="form-group">
                                 <label>Service Period</label>
                                 <input type="text" id="servicePeriod" placeholder="January 1-15, 2024">
+                            </div>
+                            <div class="form-row" style="margin-top: 8px;">
+                                <div class="form-group">
+                                    <label>
+                                        <input type="checkbox" id="showMileage" checked> Show Mileage on Invoice
+                                    </label>
+                                </div>
+                                <div class="form-group">
+                                    <label>
+                                        <input type="checkbox" id="showHotel" checked> Show Hotel on Invoice
+                                    </label>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -309,28 +321,8 @@
                     </div>
                 </div>
 
-                <!-- Tab: Expenses -->
+                <!-- Tab: Extras -->
                 <div id="tab-expenses" class="tab-content" role="tabpanel" aria-labelledby="tab-btn-expenses" hidden>
-                    <div class="form-section">
-                        <div class="section-header section-header-collapsible" data-section="hotel">
-                            <div class="section-header-left">
-                                <span class="section-icon">🏨</span>
-                                <h3>Hotel Stays</h3>
-                            </div>
-                            <svg class="collapse-icon" width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                        </div>
-                        <div class="section-content" data-section="hotel">
-                            <p class="text-muted form-note">
-                                Add each hotel stay with check-in/check-out dates and total cost. Receipts required.
-                            </p>
-                            <div id="hotelEntries"></div>
-                            <button class="add-entry-btn" id="addHotelEntryBtn">
-                                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
-                                Add Hotel Stay
-                            </button>
-                        </div>
-                    </div>
-
                     <div class="form-section">
                         <div class="section-header section-header-collapsible" data-section="attachments">
                             <div class="section-header-left">

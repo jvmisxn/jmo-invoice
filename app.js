@@ -1,6 +1,5 @@
 // ========== STATE ==========
 let dailyEntries = [];
-let hotelEntries = [];
 
 // ========== THEME ==========
 function initTheme() {
@@ -27,7 +26,6 @@ document.addEventListener('DOMContentLoaded', function() {
 
     document.getElementById('invoiceDate').valueAsDate = new Date();
     if (dailyEntries.length === 0) addDailyEntry();
-    renderHotelEntries();
     updatePreview();
 
     // Primary UI actions
@@ -42,7 +40,6 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('payType')?.addEventListener('change', togglePayTypeFields);
     document.getElementById('generateDateRangeBtn')?.addEventListener('click', generateDateRange);
     document.getElementById('addDailyEntryBtn')?.addEventListener('click', addDailyEntry);
-    document.getElementById('addHotelEntryBtn')?.addEventListener('click', addHotelEntry);
 
     // Generic section collapse toggle
     document.querySelectorAll('.section-header-collapsible[data-section]').forEach(header => {
@@ -74,10 +71,6 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('dailyEntries')?.addEventListener('click', (e) => {
         const btn = e.target.closest('[data-action="remove-daily"]');
         if (btn) removeDailyEntry(Number(btn.dataset.id));
-    });
-    document.getElementById('hotelEntries')?.addEventListener('click', (e) => {
-        const btn = e.target.closest('[data-action="remove-hotel"]');
-        if (btn) removeHotelEntry(Number(btn.dataset.id));
     });
 
     // Listen for system theme changes
@@ -264,6 +257,7 @@ function saveDailyEntriesFromDOM() {
             entry.hours = row.querySelector('.daily-hours')?.value || '';
             entry.miles = row.querySelector('.daily-miles')?.value || '';
             entry.route = row.querySelector('.daily-route')?.value || '';
+            entry.hotel = row.querySelector('.daily-hotel')?.value || '';
             entry.notes = row.querySelector('.daily-notes')?.value || '';
         }
     });
@@ -272,7 +266,7 @@ function saveDailyEntriesFromDOM() {
 function addDailyEntry() {
     saveDailyEntriesFromDOM();
     const id = Date.now();
-    dailyEntries.push({ id, date: '', type: 'Work', perDiem: 'Y', hours: '', miles: '', route: '', notes: '' });
+    dailyEntries.push({ id, date: '', type: 'Work', perDiem: 'Y', hours: '', miles: '', route: '', hotel: '', notes: '' });
     renderDailyEntries();
 }
 
@@ -342,6 +336,7 @@ function generateDateRange() {
             hours: '',
             miles: '',
             route: '',
+            hotel: '',
             notes: notes
         };
     });
@@ -423,6 +418,10 @@ function renderDailyEntryCard(entry, idx, showHours) {
                     <label>Route/Purpose</label>
                     <input type="text" class="daily-route" value="${escapeAttr(entry.route || '')}" placeholder="e.g., Home to Job Site">
                 </div>
+                <div class="form-group">
+                    <label>Hotel ($)</label>
+                    <input type="number" class="daily-hotel" step="0.01" min="0" value="${escapeAttr(entry.hotel || '')}" placeholder="0">
+                </div>
             </div>
             <div class="form-group">
                 <label>Notes</label>
@@ -462,83 +461,6 @@ function hideMobilePreview() {
     document.getElementById('mobilePreviewBtn')?.style.setProperty('display', '');
 }
 
-// ========== HOTEL ENTRIES ==========
-function saveHotelEntriesFromDOM() {
-    document.querySelectorAll('#hotelEntries .entry-card').forEach(row => {
-        const id = parseInt(row.dataset.id, 10);
-        const entry = hotelEntries.find(e => e.id === id);
-        if (entry) {
-            entry.checkIn = row.querySelector('.hotel-checkin')?.value || '';
-            entry.checkOut = row.querySelector('.hotel-checkout')?.value || '';
-            entry.price = row.querySelector('.hotel-price')?.value || '';
-            entry.notes = row.querySelector('.hotel-notes')?.value || '';
-        }
-    });
-}
-
-function addHotelEntry() {
-    saveHotelEntriesFromDOM();
-    const id = Date.now();
-    hotelEntries.push({ id, checkIn: '', checkOut: '', price: '', notes: '' });
-    renderHotelEntries();
-}
-
-function removeHotelEntry(id) {
-    saveHotelEntriesFromDOM();
-    hotelEntries = hotelEntries.filter(e => e.id !== id);
-    renderHotelEntries();
-    updateLiveTotals();
-}
-
-function calculateNights(checkIn, checkOut) {
-    if (!checkIn || !checkOut) return 0;
-    const start = new Date(checkIn);
-    const end = new Date(checkOut);
-    const diffTime = end - start;
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-    return diffDays > 0 ? diffDays : 0;
-}
-
-function renderHotelEntryCard(entry, idx) {
-    const nights = calculateNights(entry.checkIn, entry.checkOut);
-    const nightsDisplay = nights > 0 ? `${nights} night${nights > 1 ? 's' : ''}` : '';
-    const price = parseFloat(entry.price) || 0;
-    const pricePerNight = nights > 0 ? price / nights : 0;
-    const priceInfo = nights > 0 && price > 0 ? `${nightsDisplay} @ $${formatCurrency(pricePerNight)}/night` : nightsDisplay;
-
-    return `
-        <div class="entry-card" data-id="${entry.id}">
-            ${renderEntryHeader('Hotel Stay', idx, 'remove-hotel', entry.id)}
-            <div class="form-row">
-                <div class="form-group">
-                    <label>Check-in</label>
-                    <input type="date" class="hotel-checkin" value="${escapeAttr(entry.checkIn || '')}">
-                </div>
-                <div class="form-group">
-                    <label>Check-out</label>
-                    <input type="date" class="hotel-checkout" value="${escapeAttr(entry.checkOut || '')}">
-                </div>
-            </div>
-            <div class="form-row">
-                <div class="form-group">
-                    <label>Total Price ($)</label>
-                    <input type="number" class="hotel-price" step="0.01" placeholder="0.00" value="${escapeAttr(entry.price || '')}">
-                </div>
-                <div class="form-group">
-                    <label>Notes</label>
-                    <input type="text" class="hotel-notes" value="${escapeAttr(entry.notes || '')}" placeholder="Hotel name, location, etc.">
-                </div>
-            </div>
-            ${priceInfo ? `<p class="text-muted" style="margin: -4px 0 0; font-size: 0.85em;">${priceInfo}</p>` : ''}
-        </div>
-    `;
-}
-
-function renderHotelEntries() {
-    const container = document.getElementById('hotelEntries');
-    container.innerHTML = hotelEntries.map((entry, idx) => renderHotelEntryCard(entry, idx)).join('');
-}
-
 // ========== CALCULATIONS ==========
 function calculateTotals() {
     const rates = getRates();
@@ -547,12 +469,14 @@ function calculateTotals() {
     let perDiemDays = 0;
     let totalHours = 0;
     let totalMiles = 0;
+    let hotelTotal = 0;
 
     dailyRows.forEach(row => {
         const type = row.querySelector('.daily-type')?.value;
         const perDiem = row.querySelector('.daily-perdiem')?.value;
         const hours = parseFloat(row.querySelector('.daily-hours')?.value) || 0;
         const miles = parseFloat(row.querySelector('.daily-miles')?.value) || 0;
+        const hotel = parseFloat(row.querySelector('.daily-hotel')?.value) || 0;
 
         if (type === 'Work') {
             workDays++;
@@ -560,18 +484,10 @@ function calculateTotals() {
         }
         if (perDiem === 'Y') perDiemDays++;
         totalMiles += miles;
+        hotelTotal += hotel;
     });
 
     const mileageRate = parseFloat(document.getElementById('mileageRate').value) || 0;
-
-    // Calculate hotel totals from hotel entries
-    saveHotelEntriesFromDOM();
-    let hotelTotal = 0;
-    let totalNights = 0;
-    hotelEntries.forEach(entry => {
-        hotelTotal += parseFloat(entry.price) || 0;
-        totalNights += calculateNights(entry.checkIn, entry.checkOut);
-    });
 
     // Calculate labor total based on pay type
     let laborTotal = 0;
@@ -603,7 +519,6 @@ function calculateTotals() {
         perDiemTotal,
         mileageTotal,
         hotelTotal,
-        totalNights,
         grandTotal
     };
 }
@@ -735,7 +650,10 @@ function updatePreview() {
         `);
     }
 
-    if (totals.totalMiles > 0) {
+    const showMileage = document.getElementById('showMileage')?.checked !== false;
+    const showHotel = document.getElementById('showHotel')?.checked !== false;
+
+    if (showMileage && totals.totalMiles > 0) {
         lineItemRows.push(`
             <tr class="category-row"><td colspan="4">Mileage Reimbursement</td></tr>
             <tr class="item-row">
@@ -747,31 +665,26 @@ function updatePreview() {
         `);
     }
 
-    if (totals.hotelTotal > 0) {
-        lineItemRows.push('<tr class="category-row"><td colspan="4">Hotel Reimbursement</td></tr>');
-        hotelEntries.forEach(entry => {
-            const price = parseFloat(entry.price) || 0;
-            if (price > 0) {
-                const nights = calculateNights(entry.checkIn, entry.checkOut);
-                const nightsText = nights > 0 ? `${nights} night${nights > 1 ? 's' : ''}` : '1 stay';
-                const description = entry.notes ? `Hotel - ${escapeHtml(entry.notes)}` : 'Hotel Stay';
-                lineItemRows.push(`
-                    <tr class="item-row">
-                        <td>${description}</td>
-                        <td>${nightsText}</td>
-                        <td>Actual</td>
-                        <td class="font-mono">${formatCurrency(price)}</td>
-                    </tr>
-                `);
-            }
-        });
+    if (showHotel && totals.hotelTotal > 0) {
+        lineItemRows.push(`
+            <tr class="category-row"><td colspan="4">Hotel Reimbursement</td></tr>
+            <tr class="item-row">
+                <td>Hotel (receipts attached)</td>
+                <td>-</td>
+                <td>Actual</td>
+                <td class="font-mono">${formatCurrency(totals.hotelTotal)}</td>
+            </tr>
+        `);
     }
     lineItemsBody.innerHTML = lineItemRows.join('');
 
-    const reimbursements = totals.perDiemTotal + totals.mileageTotal + totals.hotelTotal;
+    const mileageForTotal = showMileage ? totals.mileageTotal : 0;
+    const hotelForTotal = showHotel ? totals.hotelTotal : 0;
+    const reimbursements = totals.perDiemTotal + mileageForTotal + hotelForTotal;
+    const displayGrandTotal = totals.laborTotal + reimbursements;
     document.getElementById('prevLaborSubtotal').textContent = formatCurrency(totals.laborTotal);
     document.getElementById('prevReimbursements').textContent = formatCurrency(reimbursements);
-    document.getElementById('prevGrandTotal').textContent = formatCurrency(totals.grandTotal);
+    document.getElementById('prevGrandTotal').textContent = formatCurrency(displayGrandTotal);
 
     updateDetailSheet(totals);
     updateAttachments();
@@ -796,7 +709,8 @@ function updateDetailSheet(totals) {
                 <th class="center">Hours</th>
                 <th class="center">Per Diem</th>
                 <th class="center">Miles</th>
-                <th>Route/Purpose</th>
+                <th>Route</th>
+                <th class="center">Hotel</th>
                 <th>Notes</th>
             </tr>
         `;
@@ -807,7 +721,8 @@ function updateDetailSheet(totals) {
                 <th>Type</th>
                 <th class="center">Per Diem</th>
                 <th class="center">Miles</th>
-                <th>Route/Purpose</th>
+                <th>Route</th>
+                <th class="center">Hotel</th>
                 <th>Notes</th>
             </tr>
         `;
@@ -824,10 +739,11 @@ function updateDetailSheet(totals) {
         const perDiem = row.querySelector('.daily-perdiem')?.value || '';
         const miles = parseFloat(row.querySelector('.daily-miles')?.value) || 0;
         const route = row.querySelector('.daily-route')?.value || '';
+        const hotel = parseFloat(row.querySelector('.daily-hotel')?.value) || 0;
         const notes = row.querySelector('.daily-notes')?.value || '';
 
         if (date || type) {
-            dailyData.push({ date, type, hours, perDiem, miles, route, notes });
+            dailyData.push({ date, type, hours, perDiem, miles, route, hotel, notes });
         }
     });
 
@@ -842,6 +758,7 @@ function updateDetailSheet(totals) {
     const detailRows = dailyData.map(entry => {
         const milesDisplay = entry.miles > 0 ? entry.miles.toFixed(1) : '-';
         const routeDisplay = entry.route || '-';
+        const hotelDisplay = entry.hotel > 0 ? `$${formatCurrency(entry.hotel)}` : '-';
 
         if (isHourly) {
             return `
@@ -852,6 +769,7 @@ function updateDetailSheet(totals) {
                     <td class="center">${escapeHtml(entry.perDiem)}</td>
                     <td class="center">${milesDisplay}</td>
                     <td>${escapeHtml(routeDisplay)}</td>
+                    <td class="center">${hotelDisplay}</td>
                     <td>${escapeHtml(entry.notes)}</td>
                 </tr>
             `;
@@ -863,6 +781,7 @@ function updateDetailSheet(totals) {
                 <td class="center">${escapeHtml(entry.perDiem)}</td>
                 <td class="center">${milesDisplay}</td>
                 <td>${escapeHtml(routeDisplay)}</td>
+                <td class="center">${hotelDisplay}</td>
                 <td>${escapeHtml(entry.notes)}</td>
             </tr>
         `;
@@ -937,7 +856,9 @@ function collectFormData() {
         },
         project: {
             name: document.getElementById('projectName').value,
-            servicePeriod: document.getElementById('servicePeriod').value
+            servicePeriod: document.getElementById('servicePeriod').value,
+            showMileage: document.getElementById('showMileage')?.checked !== false,
+            showHotel: document.getElementById('showHotel')?.checked !== false
         },
         rates: {
             payType: document.getElementById('payType').value,
@@ -950,12 +871,7 @@ function collectFormData() {
             perDiemRateFixed: document.getElementById('perDiemRateFixed').value,
             mileage: document.getElementById('mileageRate').value
         },
-        hotelEntries: hotelEntries.map(e => ({
-            checkIn: e.checkIn,
-            checkOut: e.checkOut,
-            price: e.price,
-            notes: e.notes
-        })),
+        hotelEntries: [], // Kept for backward compatibility
         dailyEntries: dailyEntries.map(e => ({
             date: e.date,
             type: e.type,
@@ -963,6 +879,7 @@ function collectFormData() {
             hours: e.hours,
             miles: e.miles,
             route: e.route,
+            hotel: e.hotel,
             notes: e.notes
         })),
         mileageEntries: [], // Kept for backward compatibility
@@ -972,7 +889,6 @@ function collectFormData() {
 
 function saveToFile() {
     saveDailyEntriesFromDOM();
-    saveHotelEntriesFromDOM();
 
     const data = collectFormData();
 
@@ -1036,6 +952,11 @@ function populateFormData(data) {
     if (data.project) {
         document.getElementById('projectName').value = data.project.name || '';
         document.getElementById('servicePeriod').value = data.project.servicePeriod || '';
+        // Load toggle states
+        const showMileageEl = document.getElementById('showMileage');
+        const showHotelEl = document.getElementById('showHotel');
+        if (showMileageEl) showMileageEl.checked = data.project.showMileage !== false;
+        if (showHotelEl) showHotelEl.checked = data.project.showHotel !== false;
     }
 
     if (data.rates) {
@@ -1051,40 +972,16 @@ function populateFormData(data) {
         togglePayTypeFields();
     }
 
-    // Handle new hotelEntries format
+    // Build hotel by date map for backward compatibility with old hotelEntries format
+    const hotelByDate = {};
     if (data.hotelEntries && data.hotelEntries.length > 0) {
-        hotelEntries = data.hotelEntries.map((entry, idx) => ({
-            id: Date.now() + 2000 + idx,
-            checkIn: entry.checkIn || '',
-            checkOut: entry.checkOut || '',
-            price: entry.price || '',
-            notes: entry.notes || ''
-        }));
-        renderHotelEntries();
-    } else if (data.hotel) {
-        // Backward compatibility: convert old hotel format to hotelEntries
-        hotelEntries = [];
-        const outbound = parseFloat(data.hotel.outbound) || 0;
-        const returnNight = parseFloat(data.hotel.return) || 0;
-        if (outbound > 0) {
-            hotelEntries.push({
-                id: Date.now() + 2000,
-                checkIn: '',
-                checkOut: '',
-                price: data.hotel.outbound,
-                notes: 'Outbound'
-            });
-        }
-        if (returnNight > 0) {
-            hotelEntries.push({
-                id: Date.now() + 2001,
-                checkIn: '',
-                checkOut: '',
-                price: data.hotel.return,
-                notes: 'Return'
-            });
-        }
-        renderHotelEntries();
+        // Old format: hotelEntries with checkIn date - assign hotel cost to that date
+        data.hotelEntries.forEach(entry => {
+            const price = parseFloat(entry.price) || 0;
+            if (entry.checkIn && price > 0) {
+                hotelByDate[entry.checkIn] = (hotelByDate[entry.checkIn] || 0) + price;
+            }
+        });
     }
 
     if (data.dailyEntries && data.dailyEntries.length > 0) {
@@ -1096,6 +993,7 @@ function populateFormData(data) {
             hours: entry.hours || '',
             miles: entry.miles || '',
             route: entry.route || '',
+            hotel: entry.hotel || '',
             notes: entry.notes || ''
         }));
 
@@ -1118,6 +1016,16 @@ function populateFormData(data) {
                 if (mileage && !entry.miles) {
                     entry.miles = String(mileage.miles);
                     entry.route = mileage.routes.join('; ');
+                }
+            });
+        }
+
+        // Backward compatibility: merge old hotelEntries into dailyEntries by date
+        if (Object.keys(hotelByDate).length > 0) {
+            dailyEntries.forEach(entry => {
+                const hotelCost = hotelByDate[entry.date];
+                if (hotelCost && !entry.hotel) {
+                    entry.hotel = String(hotelCost);
                 }
             });
         }
@@ -1153,9 +1061,12 @@ function clearForm() {
     togglePayTypeFields();
 
     dailyEntries = [];
-    hotelEntries = [];
     addDailyEntry();
-    renderHotelEntries();
+    // Reset toggles
+    const showMileageEl = document.getElementById('showMileage');
+    const showHotelEl = document.getElementById('showHotel');
+    if (showMileageEl) showMileageEl.checked = true;
+    if (showHotelEl) showHotelEl.checked = true;
 
     updatePreview();
     showToast('Form cleared');
@@ -1169,7 +1080,6 @@ function printInvoice() {
 // ========== AUTO-SAVE ==========
 function autoSave() {
     saveDailyEntriesFromDOM();
-    saveHotelEntriesFromDOM();
     localStorage.setItem('invoice-autosave', JSON.stringify(collectFormData()));
 }
 
@@ -1218,7 +1128,6 @@ document.addEventListener('keydown', function(e) {
 // ========== EXPORT CSV ==========
 function exportCSV() {
     saveDailyEntriesFromDOM();
-    saveHotelEntriesFromDOM();
 
     // Sort by date
     const sortedDaily = [...dailyEntries].sort((a, b) => {
@@ -1230,31 +1139,17 @@ function exportCSV() {
     const payType = getPayType();
     const showHours = payType === 'hourly';
 
-    // Include miles and route in daily entries
+    // Include miles, route, and hotel in daily entries
     let csv = showHours
-        ? 'Date,Type,Hours,Per Diem Eligible,Miles,Route/Purpose,Notes\n'
-        : 'Date,Type,Per Diem Eligible,Miles,Route/Purpose,Notes\n';
+        ? 'Date,Type,Hours,Per Diem,Miles,Route/Purpose,Hotel,Notes\n'
+        : 'Date,Type,Per Diem,Miles,Route/Purpose,Hotel,Notes\n';
     sortedDaily.forEach(entry => {
         if (showHours) {
-            csv += `${entry.date || ''},${entry.type || ''},${entry.hours || ''},${entry.perDiem || ''},${entry.miles || 0},"${(entry.route || '').replace(/"/g, '""')}","${(entry.notes || '').replace(/"/g, '""')}"\n`;
+            csv += `${entry.date || ''},${entry.type || ''},${entry.hours || ''},${entry.perDiem || ''},${entry.miles || 0},"${(entry.route || '').replace(/"/g, '""')}",${entry.hotel || 0},"${(entry.notes || '').replace(/"/g, '""')}"\n`;
         } else {
-            csv += `${entry.date || ''},${entry.type || ''},${entry.perDiem || ''},${entry.miles || 0},"${(entry.route || '').replace(/"/g, '""')}","${(entry.notes || '').replace(/"/g, '""')}"\n`;
+            csv += `${entry.date || ''},${entry.type || ''},${entry.perDiem || ''},${entry.miles || 0},"${(entry.route || '').replace(/"/g, '""')}",${entry.hotel || 0},"${(entry.notes || '').replace(/"/g, '""')}"\n`;
         }
     });
-
-    // Add hotel stays section
-    if (hotelEntries.length > 0) {
-        csv += '\nHotel Stays\nCheck-in,Check-out,Nights,Price,Notes\n';
-        const sortedHotels = [...hotelEntries].sort((a, b) => {
-            if (!a.checkIn) return 1;
-            if (!b.checkIn) return -1;
-            return new Date(a.checkIn) - new Date(b.checkIn);
-        });
-        sortedHotels.forEach(entry => {
-            const nights = calculateNights(entry.checkIn, entry.checkOut);
-            csv += `${entry.checkIn || ''},${entry.checkOut || ''},${nights},${entry.price || 0},"${(entry.notes || '').replace(/"/g, '""')}"\n`;
-        });
-    }
 
     const blob = new Blob([csv], { type: 'text/csv' });
     const url = URL.createObjectURL(blob);
