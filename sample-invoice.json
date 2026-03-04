@@ -37,20 +37,17 @@
     { "checkIn": "2024-01-11", "checkOut": "2024-01-12", "price": "165.00", "notes": "Hampton Inn - Return" }
   ],
   "dailyEntries": [
-    { "date": "2024-01-01", "type": "Travel", "perDiem": "Y", "hours": "", "notes": "Travel to job site" },
-    { "date": "2024-01-02", "type": "Work", "perDiem": "Y", "hours": "", "notes": "" },
-    { "date": "2024-01-03", "type": "Work", "perDiem": "Y", "hours": "", "notes": "" },
-    { "date": "2024-01-04", "type": "Work", "perDiem": "Y", "hours": "", "notes": "" },
-    { "date": "2024-01-05", "type": "Work", "perDiem": "Y", "hours": "", "notes": "" },
-    { "date": "2024-01-08", "type": "Work", "perDiem": "Y", "hours": "", "notes": "" },
-    { "date": "2024-01-09", "type": "Work", "perDiem": "Y", "hours": "", "notes": "" },
-    { "date": "2024-01-10", "type": "Work", "perDiem": "Y", "hours": "", "notes": "" },
-    { "date": "2024-01-11", "type": "Work", "perDiem": "Y", "hours": "", "notes": "" },
-    { "date": "2024-01-12", "type": "Travel", "perDiem": "Y", "hours": "", "notes": "Return travel" }
+    { "date": "2024-01-01", "type": "Travel", "perDiem": "Y", "hours": "", "miles": "125", "route": "Home to Job Site (Anytown to Dallas)", "notes": "Travel to job site" },
+    { "date": "2024-01-02", "type": "Work", "perDiem": "Y", "hours": "", "miles": "", "route": "", "notes": "" },
+    { "date": "2024-01-03", "type": "Work", "perDiem": "Y", "hours": "", "miles": "", "route": "", "notes": "" },
+    { "date": "2024-01-04", "type": "Work", "perDiem": "Y", "hours": "", "miles": "", "route": "", "notes": "" },
+    { "date": "2024-01-05", "type": "Work", "perDiem": "Y", "hours": "", "miles": "", "route": "", "notes": "" },
+    { "date": "2024-01-08", "type": "Work", "perDiem": "Y", "hours": "", "miles": "", "route": "", "notes": "" },
+    { "date": "2024-01-09", "type": "Work", "perDiem": "Y", "hours": "", "miles": "", "route": "", "notes": "" },
+    { "date": "2024-01-10", "type": "Work", "perDiem": "Y", "hours": "", "miles": "", "route": "", "notes": "" },
+    { "date": "2024-01-11", "type": "Work", "perDiem": "Y", "hours": "", "miles": "", "route": "", "notes": "" },
+    { "date": "2024-01-12", "type": "Travel", "perDiem": "Y", "hours": "", "miles": "125", "route": "Job Site to Home (Dallas to Anytown)", "notes": "Return travel" }
   ],
-  "mileageEntries": [
-    { "date": "2024-01-01", "miles": "125", "route": "Home to Job Site (Anytown to Dallas)" },
-    { "date": "2024-01-12", "miles": "125", "route": "Job Site to Home (Dallas to Anytown)" }
-  ],
+  "mileageEntries": [],
   "attachments": "Hotel Folio - Outbound (Jan 1)\nHotel Folio - Return (Jan 11)\nMileage Log"
 }
