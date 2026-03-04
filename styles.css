@@ -565,10 +565,19 @@ body {
     background: var(--card-bg);
     border: 1px solid var(--border-color);
     border-radius: var(--radius-lg);
-    padding: 16px;
+    padding: 18px;
     margin-bottom: 12px;
     transition: var(--transition);
-    position: relative;
+}
+
+.entry-card .form-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+    gap: 12px;
+}
+
+.entry-card .form-row .form-group {
+    margin-bottom: 0;
 }
 
 .entry-card:hover {
@@ -605,22 +614,45 @@ body {
     font-weight: 600;
 }
 
-.entry-card .form-row {
-    margin-bottom: 8px;
-}
-
 .entry-card .form-group {
-    margin-bottom: 8px;
+    margin-bottom: 0;
 }
 
 .entry-card .form-group label {
     font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-muted);
 }
 
 .entry-card .form-group input,
 .entry-card .form-group select {
-    padding: 8px 10px;
-    font-size: 13px;
+    padding: 10px 12px;
+    font-size: 14px;
+    font-weight: 500;
+    background: var(--input-bg);
+    border: 2px solid var(--border-color);
+    color: var(--text-primary);
+}
+
+.entry-card .form-group input::placeholder {
+    color: var(--text-muted);
+    font-weight: 400;
+}
+
+.entry-card .form-group select {
+    cursor: pointer;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%2394a3b8' viewBox='0 0 16 16'%3E%3Cpath d='M8 11L3 6h10l-5 5z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    padding-right: 32px;
+}
+
+.entry-card .form-group select option {
+    background: var(--card-bg);
+    color: var(--text-primary);
+    padding: 8px;
 }
 
 .add-entry-btn {

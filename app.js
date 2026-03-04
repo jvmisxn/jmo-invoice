@@ -380,7 +380,7 @@ function renderDailyEntryCard(entry, idx, showHours) {
     return `
         <div class="entry-card" data-id="${entry.id}">
             ${renderEntryHeader('Day Entry', idx, 'remove-daily', entry.id)}
-            <div class="form-row">
+            <div class="form-row" style="grid-template-columns: 1fr 1fr${showHours ? ' 1fr' : ''};">
                 <div class="form-group">
                     <label>Date</label>
                     <input type="date" class="daily-date" value="${escapeAttr(entry.date || '')}">
@@ -399,8 +399,10 @@ function renderDailyEntryCard(entry, idx, showHours) {
                     <input type="number" class="daily-hours" step="0.25" min="0" max="24" value="${escapeAttr(entry.hours || '')}" placeholder="8">
                 </div>
                 ` : ''}
+            </div>
+            <div class="form-row" style="grid-template-columns: 1fr 1fr 1fr; margin-top: 8px;">
                 <div class="form-group">
-                    <label>Per Diem?</label>
+                    <label>Per Diem</label>
                     <select class="daily-perdiem">
                         <option value="Y" ${entry.perDiem === 'Y' ? 'selected' : ''}>Yes</option>
                         <option value="N" ${entry.perDiem === 'N' ? 'selected' : ''}>No</option>
@@ -415,7 +417,7 @@ function renderDailyEntryCard(entry, idx, showHours) {
                     <input type="number" class="daily-hotel" step="0.01" min="0" value="${escapeAttr(entry.hotel || '')}" placeholder="0">
                 </div>
             </div>
-            <div class="form-group">
+            <div class="form-group" style="margin-top: 8px;">
                 <label>Notes</label>
                 <input type="text" class="daily-notes" value="${escapeAttr(entry.notes || '')}" placeholder="Route, purpose, or other notes">
             </div>
