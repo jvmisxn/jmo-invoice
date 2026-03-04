@@ -277,15 +277,23 @@
                 <!-- Tab: Expenses -->
                 <div id="tab-expenses" class="tab-content" role="tabpanel" aria-labelledby="tab-btn-expenses" hidden>
                     <div class="form-section">
-                        <div class="section-header">
-                            <span class="section-icon">🚗</span>
-                            <h3>Mileage Log</h3>
+                        <div class="section-header section-header-collapsible" id="mileageHeader">
+                            <div class="section-header-left">
+                                <span class="section-icon">🚗</span>
+                                <h3>Mileage Log</h3>
+                                <span class="section-summary" id="mileageSummary"></span>
+                            </div>
+                            <button type="button" class="btn btn-ghost btn-icon collapse-toggle" id="mileageCollapseBtn" title="Expand/Collapse">
+                                <svg class="collapse-icon" width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                            </button>
                         </div>
-                        <div id="mileageEntries"></div>
-                        <button class="add-entry-btn" id="addMileageEntryBtn">
-                            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
-                            Add Mileage Entry
-                        </button>
+                        <div id="mileageEntriesWrapper">
+                            <div id="mileageEntries"></div>
+                            <button class="add-entry-btn" id="addMileageEntryBtn">
+                                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
+                                Add Mileage Entry
+                            </button>
+                        </div>
                     </div>
 
                     <div class="form-section">

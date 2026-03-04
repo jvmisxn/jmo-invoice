@@ -2,6 +2,7 @@
 let dailyEntries = [];
 let mileageEntries = [];
 let hotelEntries = [];
+let mileageCollapsed = false;
 
 // ========== THEME ==========
 function initTheme() {
@@ -46,6 +47,13 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('addDailyEntryBtn')?.addEventListener('click', addDailyEntry);
     document.getElementById('addMileageEntryBtn')?.addEventListener('click', addMileageEntry);
     document.getElementById('addHotelEntryBtn')?.addEventListener('click', addHotelEntry);
+
+    // Mileage collapse toggle
+    document.getElementById('mileageHeader')?.addEventListener('click', toggleMileageCollapse);
+    document.getElementById('mileageCollapseBtn')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleMileageCollapse();
+    });
 
     // Tab click handling
     document.querySelectorAll('.tab[role="tab"]').forEach(tab => {
@@ -475,6 +483,45 @@ function removeMileageEntry(id) {
 function renderMileageEntries() {
     const container = document.getElementById('mileageEntries');
     container.innerHTML = mileageEntries.map((entry, idx) => renderMileageEntryCard(entry, idx)).join('');
+    updateMileageSummary();
+}
+
+function toggleMileageCollapse() {
+    mileageCollapsed = !mileageCollapsed;
+    const header = document.getElementById('mileageHeader');
+    const wrapper = document.getElementById('mileageEntriesWrapper');
+
+    if (mileageCollapsed) {
+        header?.classList.add('collapsed');
+        wrapper?.classList.add('entries-wrapper-collapsed');
+    } else {
+        header?.classList.remove('collapsed');
+        wrapper?.classList.remove('entries-wrapper-collapsed');
+    }
+    updateMileageSummary();
+}
+
+function updateMileageSummary() {
+    // Calculate from DOM directly to avoid circular calls
+    const mileageInputs = document.querySelectorAll('.mileage-miles');
+    let totalMiles = 0;
+    let entryCount = 0;
+    mileageInputs.forEach(input => {
+        const miles = parseFloat(input.value) || 0;
+        totalMiles += miles;
+        if (miles > 0) entryCount++;
+    });
+
+    const summaryEl = document.getElementById('mileageSummary');
+    if (summaryEl) {
+        if (mileageCollapsed && entryCount > 0) {
+            summaryEl.textContent = `${entryCount} ${entryCount === 1 ? 'entry' : 'entries'} • ${totalMiles.toFixed(1)} mi`;
+        } else if (entryCount > 0) {
+            summaryEl.textContent = `${totalMiles.toFixed(1)} mi total`;
+        } else {
+            summaryEl.textContent = '';
+        }
+    }
 }
 
 // ========== HOTEL ENTRIES ==========
@@ -517,6 +564,9 @@ function calculateNights(checkIn, checkOut) {
 function renderHotelEntryCard(entry, idx) {
     const nights = calculateNights(entry.checkIn, entry.checkOut);
     const nightsDisplay = nights > 0 ? `${nights} night${nights > 1 ? 's' : ''}` : '';
+    const price = parseFloat(entry.price) || 0;
+    const pricePerNight = nights > 0 ? price / nights : 0;
+    const priceInfo = nights > 0 && price > 0 ? `${nightsDisplay} @ $${formatCurrency(pricePerNight)}/night` : nightsDisplay;
 
     return `
         <div class="entry-card" data-id="${entry.id}">
@@ -530,16 +580,18 @@ function renderHotelEntryCard(entry, idx) {
                     <label>Check-out</label>
                     <input type="date" class="hotel-checkout" value="${escapeAttr(entry.checkOut || '')}">
                 </div>
+            </div>
+            <div class="form-row">
                 <div class="form-group">
                     <label>Total Price ($)</label>
                     <input type="number" class="hotel-price" step="0.01" placeholder="0.00" value="${escapeAttr(entry.price || '')}">
                 </div>
+                <div class="form-group">
+                    <label>Notes</label>
+                    <input type="text" class="hotel-notes" value="${escapeAttr(entry.notes || '')}" placeholder="Hotel name, location, etc.">
+                </div>
             </div>
-            ${nightsDisplay ? `<p class="text-muted" style="margin: -8px 0 8px; font-size: 0.85em;">${nightsDisplay}</p>` : ''}
-            <div class="form-group">
-                <label>Notes</label>
-                <input type="text" class="hotel-notes" value="${escapeAttr(entry.notes || '')}" placeholder="Hotel name, location, etc.">
-            </div>
+            ${priceInfo ? `<p class="text-muted" style="margin: -4px 0 0; font-size: 0.85em;">${priceInfo}</p>` : ''}
         </div>
     `;
 }
@@ -645,6 +697,9 @@ function updateLiveTotals() {
     document.getElementById('liveMileageTotal').textContent = formatCurrency(totals.mileageTotal);
     document.getElementById('liveHotelTotal').textContent = formatCurrency(totals.hotelTotal);
     document.getElementById('liveGrandTotal').textContent = formatCurrency(totals.grandTotal);
+
+    // Update mileage summary for collapsed view
+    updateMileageSummary();
 }
 
 // ========== PREVIEW UPDATE ==========
