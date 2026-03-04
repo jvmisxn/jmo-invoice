@@ -256,7 +256,6 @@ function saveDailyEntriesFromDOM() {
             entry.perDiem = row.querySelector('.daily-perdiem')?.value || 'Y';
             entry.hours = row.querySelector('.daily-hours')?.value || '';
             entry.miles = row.querySelector('.daily-miles')?.value || '';
-            entry.route = row.querySelector('.daily-route')?.value || '';
             entry.hotel = row.querySelector('.daily-hotel')?.value || '';
             entry.notes = row.querySelector('.daily-notes')?.value || '';
         }
@@ -266,7 +265,7 @@ function saveDailyEntriesFromDOM() {
 function addDailyEntry() {
     saveDailyEntriesFromDOM();
     const id = Date.now();
-    dailyEntries.push({ id, date: '', type: 'Work', perDiem: 'Y', hours: '', miles: '', route: '', hotel: '', notes: '' });
+    dailyEntries.push({ id, date: '', type: 'Work', perDiem: 'Y', hours: '', miles: '', hotel: '', notes: '' });
     renderDailyEntries();
 }
 
@@ -335,7 +334,6 @@ function generateDateRange() {
             perDiem: 'Y',
             hours: '',
             miles: '',
-            route: '',
             hotel: '',
             notes: notes
         };
@@ -408,15 +406,9 @@ function renderDailyEntryCard(entry, idx, showHours) {
                         <option value="N" ${entry.perDiem === 'N' ? 'selected' : ''}>No</option>
                     </select>
                 </div>
-            </div>
-            <div class="form-row">
                 <div class="form-group">
                     <label>Miles</label>
                     <input type="number" class="daily-miles" step="0.1" min="0" value="${escapeAttr(entry.miles || '')}" placeholder="0">
-                </div>
-                <div class="form-group" style="flex: 2;">
-                    <label>Route/Purpose</label>
-                    <input type="text" class="daily-route" value="${escapeAttr(entry.route || '')}" placeholder="e.g., Home to Job Site">
                 </div>
                 <div class="form-group">
                     <label>Hotel ($)</label>
@@ -425,7 +417,7 @@ function renderDailyEntryCard(entry, idx, showHours) {
             </div>
             <div class="form-group">
                 <label>Notes</label>
-                <input type="text" class="daily-notes" value="${escapeAttr(entry.notes || '')}" placeholder="Optional notes">
+                <input type="text" class="daily-notes" value="${escapeAttr(entry.notes || '')}" placeholder="Route, purpose, or other notes">
             </div>
         </div>
     `;
@@ -700,7 +692,7 @@ function updateDetailSheet(totals) {
 
     const isHourly = totals.payType === 'hourly';
 
-    // Update table header based on pay type
+    // Update table header based on pay type - Notes at far right
     if (isHourly) {
         detailHead.innerHTML = `
             <tr>
@@ -709,7 +701,6 @@ function updateDetailSheet(totals) {
                 <th class="center">Hours</th>
                 <th class="center">Per Diem</th>
                 <th class="center">Miles</th>
-                <th>Route</th>
                 <th class="center">Hotel</th>
                 <th>Notes</th>
             </tr>
@@ -721,7 +712,6 @@ function updateDetailSheet(totals) {
                 <th>Type</th>
                 <th class="center">Per Diem</th>
                 <th class="center">Miles</th>
-                <th>Route</th>
                 <th class="center">Hotel</th>
                 <th>Notes</th>
             </tr>
@@ -738,12 +728,11 @@ function updateDetailSheet(totals) {
         const hours = row.querySelector('.daily-hours')?.value || '';
         const perDiem = row.querySelector('.daily-perdiem')?.value || '';
         const miles = parseFloat(row.querySelector('.daily-miles')?.value) || 0;
-        const route = row.querySelector('.daily-route')?.value || '';
         const hotel = parseFloat(row.querySelector('.daily-hotel')?.value) || 0;
         const notes = row.querySelector('.daily-notes')?.value || '';
 
         if (date || type) {
-            dailyData.push({ date, type, hours, perDiem, miles, route, hotel, notes });
+            dailyData.push({ date, type, hours, perDiem, miles, hotel, notes });
         }
     });
 
@@ -754,11 +743,11 @@ function updateDetailSheet(totals) {
         return new Date(a.date) - new Date(b.date);
     });
 
-    // Render sorted daily entries
+    // Render sorted daily entries - Notes at far right
     const detailRows = dailyData.map(entry => {
         const milesDisplay = entry.miles > 0 ? entry.miles.toFixed(1) : '-';
-        const routeDisplay = entry.route || '-';
         const hotelDisplay = entry.hotel > 0 ? `$${formatCurrency(entry.hotel)}` : '-';
+        const notesDisplay = entry.notes || '-';
 
         if (isHourly) {
             return `
@@ -768,9 +757,8 @@ function updateDetailSheet(totals) {
                     <td class="center">${escapeHtml(entry.hours || '-')}</td>
                     <td class="center">${escapeHtml(entry.perDiem)}</td>
                     <td class="center">${milesDisplay}</td>
-                    <td>${escapeHtml(routeDisplay)}</td>
                     <td class="center">${hotelDisplay}</td>
-                    <td>${escapeHtml(entry.notes)}</td>
+                    <td>${escapeHtml(notesDisplay)}</td>
                 </tr>
             `;
         }
@@ -780,9 +768,8 @@ function updateDetailSheet(totals) {
                 <td>${escapeHtml(entry.type)}</td>
                 <td class="center">${escapeHtml(entry.perDiem)}</td>
                 <td class="center">${milesDisplay}</td>
-                <td>${escapeHtml(routeDisplay)}</td>
                 <td class="center">${hotelDisplay}</td>
-                <td>${escapeHtml(entry.notes)}</td>
+                <td>${escapeHtml(notesDisplay)}</td>
             </tr>
         `;
     });
@@ -878,7 +865,6 @@ function collectFormData() {
             perDiem: e.perDiem,
             hours: e.hours,
             miles: e.miles,
-            route: e.route,
             hotel: e.hotel,
             notes: e.notes
         })),
@@ -985,17 +971,23 @@ function populateFormData(data) {
     }
 
     if (data.dailyEntries && data.dailyEntries.length > 0) {
-        dailyEntries = data.dailyEntries.map((entry, idx) => ({
-            id: Date.now() + idx,
-            date: entry.date || '',
-            type: entry.type || 'Work',
-            perDiem: entry.perDiem || 'Y',
-            hours: entry.hours || '',
-            miles: entry.miles || '',
-            route: entry.route || '',
-            hotel: entry.hotel || '',
-            notes: entry.notes || ''
-        }));
+        dailyEntries = data.dailyEntries.map((entry, idx) => {
+            // Backward compatibility: merge route into notes if route exists
+            let notes = entry.notes || '';
+            if (entry.route) {
+                notes = entry.route + (notes ? ' - ' + notes : '');
+            }
+            return {
+                id: Date.now() + idx,
+                date: entry.date || '',
+                type: entry.type || 'Work',
+                perDiem: entry.perDiem || 'Y',
+                hours: entry.hours || '',
+                miles: entry.miles || '',
+                hotel: entry.hotel || '',
+                notes: notes
+            };
+        });
 
         // Backward compatibility: merge old mileageEntries into dailyEntries by date
         if (data.mileageEntries && data.mileageEntries.length > 0) {
@@ -1015,7 +1007,11 @@ function populateFormData(data) {
                 const mileage = mileageByDate[entry.date];
                 if (mileage && !entry.miles) {
                     entry.miles = String(mileage.miles);
-                    entry.route = mileage.routes.join('; ');
+                    // Prepend route to notes
+                    const routeText = mileage.routes.join('; ');
+                    if (routeText) {
+                        entry.notes = routeText + (entry.notes ? ' - ' + entry.notes : '');
+                    }
                 }
             });
         }
@@ -1139,15 +1135,15 @@ function exportCSV() {
     const payType = getPayType();
     const showHours = payType === 'hourly';
 
-    // Include miles, route, and hotel in daily entries
+    // Include miles, hotel, and notes in daily entries
     let csv = showHours
-        ? 'Date,Type,Hours,Per Diem,Miles,Route/Purpose,Hotel,Notes\n'
-        : 'Date,Type,Per Diem,Miles,Route/Purpose,Hotel,Notes\n';
+        ? 'Date,Type,Hours,Per Diem,Miles,Hotel,Notes\n'
+        : 'Date,Type,Per Diem,Miles,Hotel,Notes\n';
     sortedDaily.forEach(entry => {
         if (showHours) {
-            csv += `${entry.date || ''},${entry.type || ''},${entry.hours || ''},${entry.perDiem || ''},${entry.miles || 0},"${(entry.route || '').replace(/"/g, '""')}",${entry.hotel || 0},"${(entry.notes || '').replace(/"/g, '""')}"\n`;
+            csv += `${entry.date || ''},${entry.type || ''},${entry.hours || ''},${entry.perDiem || ''},${entry.miles || 0},${entry.hotel || 0},"${(entry.notes || '').replace(/"/g, '""')}"\n`;
         } else {
-            csv += `${entry.date || ''},${entry.type || ''},${entry.perDiem || ''},${entry.miles || 0},"${(entry.route || '').replace(/"/g, '""')}",${entry.hotel || 0},"${(entry.notes || '').replace(/"/g, '""')}"\n`;
+            csv += `${entry.date || ''},${entry.type || ''},${entry.perDiem || ''},${entry.miles || 0},${entry.hotel || 0},"${(entry.notes || '').replace(/"/g, '""')}"\n`;
         }
     });
 

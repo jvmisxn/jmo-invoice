@@ -36,16 +36,16 @@
   },
   "hotelEntries": [],
   "dailyEntries": [
-    { "date": "2024-01-01", "type": "Travel", "perDiem": "Y", "hours": "", "miles": "125", "route": "Home to Job Site (Anytown to Dallas)", "hotel": "175", "notes": "Travel to job site" },
-    { "date": "2024-01-02", "type": "Work", "perDiem": "Y", "hours": "", "miles": "", "route": "", "hotel": "", "notes": "" },
-    { "date": "2024-01-03", "type": "Work", "perDiem": "Y", "hours": "", "miles": "", "route": "", "hotel": "", "notes": "" },
-    { "date": "2024-01-04", "type": "Work", "perDiem": "Y", "hours": "", "miles": "", "route": "", "hotel": "", "notes": "" },
-    { "date": "2024-01-05", "type": "Work", "perDiem": "Y", "hours": "", "miles": "", "route": "", "hotel": "", "notes": "" },
-    { "date": "2024-01-08", "type": "Work", "perDiem": "Y", "hours": "", "miles": "", "route": "", "hotel": "", "notes": "" },
-    { "date": "2024-01-09", "type": "Work", "perDiem": "Y", "hours": "", "miles": "", "route": "", "hotel": "", "notes": "" },
-    { "date": "2024-01-10", "type": "Work", "perDiem": "Y", "hours": "", "miles": "", "route": "", "hotel": "", "notes": "" },
-    { "date": "2024-01-11", "type": "Work", "perDiem": "Y", "hours": "", "miles": "", "route": "", "hotel": "165", "notes": "" },
-    { "date": "2024-01-12", "type": "Travel", "perDiem": "Y", "hours": "", "miles": "125", "route": "Job Site to Home (Dallas to Anytown)", "hotel": "", "notes": "Return travel" }
+    { "date": "2024-01-01", "type": "Travel", "perDiem": "Y", "hours": "", "miles": "125", "hotel": "175", "notes": "Home to Job Site (Anytown to Dallas)" },
+    { "date": "2024-01-02", "type": "Work", "perDiem": "Y", "hours": "", "miles": "", "hotel": "", "notes": "" },
+    { "date": "2024-01-03", "type": "Work", "perDiem": "Y", "hours": "", "miles": "", "hotel": "", "notes": "" },
+    { "date": "2024-01-04", "type": "Work", "perDiem": "Y", "hours": "", "miles": "", "hotel": "", "notes": "" },
+    { "date": "2024-01-05", "type": "Work", "perDiem": "Y", "hours": "", "miles": "", "hotel": "", "notes": "" },
+    { "date": "2024-01-08", "type": "Work", "perDiem": "Y", "hours": "", "miles": "", "hotel": "", "notes": "" },
+    { "date": "2024-01-09", "type": "Work", "perDiem": "Y", "hours": "", "miles": "", "hotel": "", "notes": "" },
+    { "date": "2024-01-10", "type": "Work", "perDiem": "Y", "hours": "", "miles": "", "hotel": "", "notes": "" },
+    { "date": "2024-01-11", "type": "Work", "perDiem": "Y", "hours": "", "miles": "", "hotel": "165", "notes": "" },
+    { "date": "2024-01-12", "type": "Travel", "perDiem": "Y", "hours": "", "miles": "125", "hotel": "", "notes": "Job Site to Home (Dallas to Anytown)" }
   ],
   "mileageEntries": [],
   "attachments": "Hotel Folio - Outbound (Jan 1)\nHotel Folio - Return (Jan 11)\nMileage Log"
