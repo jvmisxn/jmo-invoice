@@ -212,9 +212,6 @@ function togglePayTypeFields() {
     hourlyFields.style.display = payType === 'hourly' ? 'block' : 'none';
     fixedFields.style.display = payType === 'fixed' ? 'block' : 'none';
 
-    // Re-render daily entries to show/hide hours field
-    saveDailyEntriesFromDOM();
-    renderDailyEntries();
     updateLiveTotals();
 }
 
@@ -376,11 +373,11 @@ function renderEntryHeader(title, index, action, id) {
     `;
 }
 
-function renderDailyEntryCard(entry, idx, showHours) {
+function renderDailyEntryCard(entry, idx) {
     return `
         <div class="entry-card" data-id="${entry.id}">
             ${renderEntryHeader('Day Entry', idx, 'remove-daily', entry.id)}
-            <div class="form-row" style="grid-template-columns: 1fr 1fr${showHours ? ' 1fr' : ''};">
+            <div class="form-row" style="grid-template-columns: 1fr 1fr 1fr;">
                 <div class="form-group">
                     <label>Date</label>
                     <input type="date" class="daily-date" value="${escapeAttr(entry.date || '')}">
@@ -393,12 +390,10 @@ function renderDailyEntryCard(entry, idx, showHours) {
                         <option value="Off" ${entry.type === 'Off' ? 'selected' : ''}>Off</option>
                     </select>
                 </div>
-                ${showHours ? `
                 <div class="form-group">
                     <label>Hours</label>
-                    <input type="number" class="daily-hours" step="0.25" min="0" max="24" value="${escapeAttr(entry.hours || '')}" placeholder="8">
+                    <input type="number" class="daily-hours" step="0.25" min="0" max="24" value="${escapeAttr(entry.hours || '')}" placeholder="-">
                 </div>
-                ` : ''}
             </div>
             <div class="form-row" style="grid-template-columns: 1fr 1fr 1fr; margin-top: 8px;">
                 <div class="form-group">
@@ -427,9 +422,7 @@ function renderDailyEntryCard(entry, idx, showHours) {
 
 function renderDailyEntries() {
     const container = document.getElementById('dailyEntries');
-    const payType = document.getElementById('payType')?.value || 'daily';
-    const showHours = payType === 'hourly';
-    container.innerHTML = dailyEntries.map((entry, idx) => renderDailyEntryCard(entry, idx, showHours)).join('');
+    container.innerHTML = dailyEntries.map((entry, idx) => renderDailyEntryCard(entry, idx)).join('');
 }
 
 // ========== SECTION COLLAPSE ==========
@@ -692,10 +685,29 @@ function updateDetailSheet(totals) {
     const detailBody = document.getElementById('detailSheetBody');
     detailBody.innerHTML = '';
 
-    const isHourly = totals.payType === 'hourly';
+    // Collect daily entries from DOM and sort by date
+    const dailyRows = document.querySelectorAll('#dailyEntries .entry-card');
+    const dailyData = [];
 
-    // Update table header based on pay type - Notes at far right
-    if (isHourly) {
+    dailyRows.forEach(row => {
+        const date = row.querySelector('.daily-date')?.value || '';
+        const type = row.querySelector('.daily-type')?.value || '';
+        const hours = row.querySelector('.daily-hours')?.value || '';
+        const perDiem = row.querySelector('.daily-perdiem')?.value || '';
+        const miles = parseFloat(row.querySelector('.daily-miles')?.value) || 0;
+        const hotel = parseFloat(row.querySelector('.daily-hotel')?.value) || 0;
+        const notes = row.querySelector('.daily-notes')?.value || '';
+
+        if (date || type) {
+            dailyData.push({ date, type, hours, perDiem, miles, hotel, notes });
+        }
+    });
+
+    // Check if any entry has hours filled in
+    const hasHours = dailyData.some(entry => entry.hours && parseFloat(entry.hours) > 0);
+
+    // Update table header - show Hours column if any entry has hours
+    if (hasHours) {
         detailHead.innerHTML = `
             <tr>
                 <th>Date</th>
@@ -720,24 +732,6 @@ function updateDetailSheet(totals) {
         `;
     }
 
-    // Collect daily entries from DOM and sort by date
-    const dailyRows = document.querySelectorAll('#dailyEntries .entry-card');
-    const dailyData = [];
-
-    dailyRows.forEach(row => {
-        const date = row.querySelector('.daily-date')?.value || '';
-        const type = row.querySelector('.daily-type')?.value || '';
-        const hours = row.querySelector('.daily-hours')?.value || '';
-        const perDiem = row.querySelector('.daily-perdiem')?.value || '';
-        const miles = parseFloat(row.querySelector('.daily-miles')?.value) || 0;
-        const hotel = parseFloat(row.querySelector('.daily-hotel')?.value) || 0;
-        const notes = row.querySelector('.daily-notes')?.value || '';
-
-        if (date || type) {
-            dailyData.push({ date, type, hours, perDiem, miles, hotel, notes });
-        }
-    });
-
     // Sort by date (ascending)
     dailyData.sort((a, b) => {
         if (!a.date) return 1;
@@ -750,13 +744,14 @@ function updateDetailSheet(totals) {
         const milesDisplay = entry.miles > 0 ? entry.miles.toFixed(1) : '-';
         const hotelDisplay = entry.hotel > 0 ? `$${formatCurrency(entry.hotel)}` : '-';
         const notesDisplay = entry.notes || '-';
+        const hoursDisplay = entry.hours ? entry.hours : '-';
 
-        if (isHourly) {
+        if (hasHours) {
             return `
                 <tr>
                     <td>${entry.date ? formatDate(entry.date) : '-'}</td>
                     <td>${escapeHtml(entry.type)}</td>
-                    <td class="center">${escapeHtml(entry.hours || '-')}</td>
+                    <td class="center">${escapeHtml(hoursDisplay)}</td>
                     <td class="center">${escapeHtml(entry.perDiem)}</td>
                     <td class="center">${milesDisplay}</td>
                     <td class="center">${hotelDisplay}</td>
@@ -1134,15 +1129,15 @@ function exportCSV() {
         return new Date(a.date) - new Date(b.date);
     });
 
-    const payType = getPayType();
-    const showHours = payType === 'hourly';
+    // Check if any entry has hours
+    const hasHours = sortedDaily.some(entry => entry.hours && parseFloat(entry.hours) > 0);
 
     // Include miles, hotel, and notes in daily entries
-    let csv = showHours
+    let csv = hasHours
         ? 'Date,Type,Hours,Per Diem,Miles,Hotel,Notes\n'
         : 'Date,Type,Per Diem,Miles,Hotel,Notes\n';
     sortedDaily.forEach(entry => {
-        if (showHours) {
+        if (hasHours) {
             csv += `${entry.date || ''},${entry.type || ''},${entry.hours || ''},${entry.perDiem || ''},${entry.miles || 0},${entry.hotel || 0},"${(entry.notes || '').replace(/"/g, '""')}"\n`;
         } else {
             csv += `${entry.date || ''},${entry.type || ''},${entry.perDiem || ''},${entry.miles || 0},${entry.hotel || 0},"${(entry.notes || '').replace(/"/g, '""')}"\n`;
