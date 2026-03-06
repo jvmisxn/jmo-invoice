@@ -1247,6 +1247,7 @@ body {
     html,
     body {
         background: #FFFFFF !important;
+        font-size: 12px !important;
     }
 
     * {
@@ -1278,10 +1279,128 @@ body {
     }
 
     .invoice-page {
-        padding: 40px;
+        padding: 32px;
         min-height: auto;
         break-inside: auto;
         page-break-inside: auto;
+    }
+
+    /* Force desktop layout for print */
+    .invoice-header {
+        display: flex !important;
+        flex-direction: row !important;
+        justify-content: space-between !important;
+        align-items: flex-start !important;
+        margin-bottom: 36px;
+        padding-bottom: 24px;
+    }
+
+    .invoice-meta {
+        text-align: right !important;
+    }
+
+    .invoice-meta table {
+        margin-left: auto !important;
+    }
+
+    .billing-section {
+        display: grid !important;
+        grid-template-columns: 1fr 1fr !important;
+        gap: 32px !important;
+        margin-bottom: 32px;
+    }
+
+    .contractor-info h1 {
+        font-size: 22px !important;
+    }
+
+    .invoice-badge {
+        font-size: 18px !important;
+        padding: 6px 18px !important;
+    }
+
+    .invoice-meta td {
+        font-size: 11px !important;
+    }
+
+    .billing-block {
+        padding: 14px !important;
+    }
+
+    .billing-block h4 {
+        font-size: 10px !important;
+    }
+
+    .billing-block .company-name {
+        font-size: 14px !important;
+    }
+
+    .billing-block p {
+        font-size: 12px !important;
+    }
+
+    .line-items-table th {
+        font-size: 10px !important;
+        padding: 10px 12px !important;
+    }
+
+    .line-items-table td {
+        font-size: 12px !important;
+        padding: 10px 12px !important;
+    }
+
+    .line-items-table .category-row td {
+        font-size: 11px !important;
+    }
+
+    .totals-table tr td {
+        font-size: 12px !important;
+    }
+
+    .totals-table .grand-total td {
+        font-size: 16px !important;
+    }
+
+    .notes-section {
+        padding: 14px 18px !important;
+    }
+
+    .notes-section h4 {
+        font-size: 11px !important;
+    }
+
+    .notes-section p {
+        font-size: 11px !important;
+    }
+
+    .detail-sheet-header h2 {
+        font-size: 16px !important;
+    }
+
+    .detail-sheet-header p {
+        font-size: 11px !important;
+    }
+
+    .detail-sheet-table th,
+    .detail-sheet-table td {
+        font-size: 11px !important;
+        padding: 8px 10px !important;
+    }
+
+    .summary-box {
+        padding: 18px !important;
+    }
+
+    .summary-box h4 {
+        font-size: 13px !important;
+    }
+
+    .summary-box td {
+        font-size: 12px !important;
+    }
+
+    .summary-box tr:last-child td {
+        font-size: 14px !important;
     }
 
     .page-break {
