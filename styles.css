@@ -1254,7 +1254,7 @@ body {
         print-color-adjust: exact;
     }
 
-    .sidebar, .no-print, .toast-container {
+    .sidebar, .no-print, .toast-container, .mobile-preview-toggle, .mobile-back-btn {
         display: none !important;
     }
 
@@ -1262,9 +1262,12 @@ body {
         display: block;
     }
 
-    .preview-area {
+    .preview-area,
+    .preview-area.mobile-visible {
         padding: 0;
-        display: block;
+        display: block !important;
+        position: static;
+        overflow: visible;
     }
 
     .invoice-wrapper {
