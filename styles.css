@@ -1468,9 +1468,6 @@ body {
 
     .invoice-header,
     .billing-section,
-    .totals-section,
-    .notes-section,
-    .attachments-section,
     .detail-sheet-header,
     .summary-box {
         break-inside: avoid;
