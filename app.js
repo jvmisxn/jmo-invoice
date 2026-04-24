@@ -1,5 +1,6 @@
 // ========== STATE ==========
 let dailyEntries = [];
+let expenseEntries = [];
 let _entryIdCounter = 0;
 function nextEntryId() { return ++_entryIdCounter; }
 
@@ -45,6 +46,7 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('generateDateRangeBtn')?.addEventListener('click', generateDateRange);
     document.getElementById('addDailyEntryBtn')?.addEventListener('click', addDailyEntry);
     document.getElementById('sortEntriesBtn')?.addEventListener('click', sortEntriesByDate);
+    document.getElementById('addExpenseBtn')?.addEventListener('click', addExpenseEntry);
     document.getElementById('exportPdfBtn')?.addEventListener('click', exportPDF);
     document.getElementById('historyBtn')?.addEventListener('click', showHistoryModal);
     document.getElementById('numberLogBtn')?.addEventListener('click', showInvoiceNumberLog);
@@ -595,17 +597,87 @@ function hideMobilePreview() {
     document.getElementById('mobilePreviewBtn')?.style.setProperty('display', '');
 }
 
+// ========== EXPENSE ENTRIES ==========
+function addExpenseEntry() {
+    saveExpenseEntriesFromDOM();
+    const id = nextEntryId();
+    expenseEntries.push({ id, description: '', amount: '' });
+    renderExpenseEntries();
+}
+
+function removeExpenseEntry(id) {
+    saveExpenseEntriesFromDOM();
+    expenseEntries = expenseEntries.filter(e => e.id !== id);
+    renderExpenseEntries();
+    updateLiveTotals();
+}
+
+function saveExpenseEntriesFromDOM() {
+    const cards = document.querySelectorAll('#expenseEntries .expense-card');
+    expenseEntries = Array.from(cards).map(card => ({
+        id: parseInt(card.dataset.id) || nextEntryId(),
+        description: card.querySelector('.expense-desc')?.value || '',
+        amount: card.querySelector('.expense-amount')?.value || ''
+    }));
+}
+
+function renderExpenseEntries() {
+    const container = document.getElementById('expenseEntries');
+    if (!container) return;
+    container.innerHTML = expenseEntries.map(entry => createExpenseCardHTML(entry)).join('');
+
+    // Wire up remove buttons and change listeners
+    container.querySelectorAll('.remove-expense-btn').forEach(btn => {
+        btn.addEventListener('click', () => removeExpenseEntry(parseInt(btn.dataset.id)));
+    });
+    container.querySelectorAll('input').forEach(input => {
+        input.addEventListener('input', () => {
+            saveExpenseEntriesFromDOM();
+            updateLiveTotals();
+            if (typeof debouncedPreview === 'function') debouncedPreview();
+        });
+    });
+}
+
+function createExpenseCardHTML(entry) {
+    return `
+        <div class="expense-card entry-card" data-id="${entry.id}">
+            <div class="entry-header">
+                <span class="entry-label">Expense</span>
+                <button type="button" class="btn-remove remove-expense-btn" data-id="${entry.id}" title="Remove expense">&times;</button>
+            </div>
+            <div class="form-row">
+                <div class="form-group" style="flex: 2;">
+                    <label>Description</label>
+                    <input type="text" class="expense-desc" value="${escapeAttr(entry.description || '')}" placeholder="e.g. Materials, Equipment rental">
+                </div>
+                <div class="form-group" style="flex: 1;">
+                    <label>Amount ($)</label>
+                    <input type="number" class="expense-amount" step="0.01" min="0" value="${escapeAttr(entry.amount || '')}" placeholder="0.00">
+                </div>
+            </div>
+        </div>
+    `;
+}
+
+function getExpenseTotal() {
+    return expenseEntries.reduce((sum, e) => sum + (parseFloat(e.amount) || 0), 0);
+}
+
 // ========== CALCULATIONS ==========
 // Helper: get ISO week key (Mon-Sun) for a date string
 function getWeekKey(dateStr) {
     if (!dateStr) return 'unknown';
-    const d = new Date(dateStr + 'T12:00:00'); // noon to avoid timezone shift
-    // Get Monday of the week
-    const day = d.getDay(); // 0=Sun..6=Sat
-    const diff = day === 0 ? -6 : 1 - day; // offset to Monday
-    const monday = new Date(d);
-    monday.setDate(d.getDate() + diff);
-    return monday.toISOString().slice(0, 10);
+    try {
+        const d = new Date(dateStr + 'T12:00:00'); // noon to avoid timezone shift
+        if (isNaN(d.getTime())) return 'unknown';
+        // Get Monday of the week
+        const day = d.getDay(); // 0=Sun..6=Sat
+        const diff = day === 0 ? -6 : 1 - day; // offset to Monday
+        const monday = new Date(d);
+        monday.setDate(d.getDate() + diff);
+        return monday.toISOString().slice(0, 10);
+    } catch { return 'unknown'; }
 }
 
 function calculateTotals() {
@@ -758,7 +830,9 @@ function calculateTotals() {
 
     const perDiemTotal = perDiemDays * rates.perDiemRate;
     const mileageTotal = totalMiles * mileageRate;
-    const grandTotal = laborTotal + overtimeTotal + perDiemTotal + mileageTotal + hotelTotal;
+    saveExpenseEntriesFromDOM();
+    const expensesTotal = getExpenseTotal();
+    const grandTotal = laborTotal + overtimeTotal + perDiemTotal + mileageTotal + hotelTotal + expensesTotal;
 
     return {
         payType: rates.payType,
@@ -792,6 +866,8 @@ function calculateTotals() {
         perDiemTotal,
         mileageTotal,
         hotelTotal,
+        expensesTotal,
+        expenseItems: expenseEntries.filter(e => e.description && parseFloat(e.amount) > 0),
         grandTotal
     };
 }
@@ -843,6 +919,17 @@ function updateLiveTotalsFromTotals(totals) {
     document.getElementById('liveMiles').textContent = totals.totalMiles.toFixed(1);
     document.getElementById('liveMileageTotal').textContent = formatCurrency(totals.mileageTotal);
     document.getElementById('liveHotelTotal').textContent = formatCurrency(totals.hotelTotal);
+
+    // Expenses row
+    const expRow = document.getElementById('liveExpensesRow');
+    if (totals.expensesTotal > 0) {
+        expRow.classList.remove('is-hidden');
+        document.getElementById('liveExpensesLabel').textContent = `Expenses (${totals.expenseItems.length} items)`;
+        document.getElementById('liveExpensesTotal').textContent = formatCurrency(totals.expensesTotal);
+    } else {
+        expRow.classList.add('is-hidden');
+    }
+
     document.getElementById('liveGrandTotal').textContent = formatCurrency(totals.grandTotal);
 }
 
@@ -1043,11 +1130,26 @@ function updatePreview() {
             </tr>
         `);
     }
+    // Expense line items
+    if (totals.expenseItems && totals.expenseItems.length > 0) {
+        lineItemRows.push(`<tr class="category-row"><td colspan="4">Expenses</td></tr>`);
+        totals.expenseItems.forEach(exp => {
+            lineItemRows.push(`
+                <tr class="item-row">
+                    <td>${escapeHtml(exp.description)}</td>
+                    <td>1</td>
+                    <td class="font-mono">Actual</td>
+                    <td class="font-mono">${formatCurrency(parseFloat(exp.amount) || 0)}</td>
+                </tr>
+            `);
+        });
+    }
+
     lineItemsBody.innerHTML = lineItemRows.join('');
 
     const mileageForTotal = showMileage ? totals.mileageTotal : 0;
     const hotelForTotal = showHotel ? totals.hotelTotal : 0;
-    const reimbursements = totals.perDiemTotal + mileageForTotal + hotelForTotal;
+    const reimbursements = totals.perDiemTotal + mileageForTotal + hotelForTotal + totals.expensesTotal;
     const displayGrandTotal = totals.laborTotal + totals.overtimeTotal + reimbursements;
     document.getElementById('prevLaborSubtotal').textContent = formatCurrency(totals.laborTotal + totals.overtimeTotal);
     document.getElementById('prevReimbursements').textContent = formatCurrency(reimbursements);
@@ -1087,6 +1189,8 @@ function updateDetailSheet(totals) {
 
     // Check if any entry has hours filled in (calculated from clock times)
     const hasHours = dailyData.some(entry => entry.hours > 0);
+    const rates = getRates();
+    const showOTCols = hasHours && rates.enableOT && rates.dailyOT;
 
     // Update table header - show Hours column if any entry has hours
     if (hasHours) {
@@ -1095,6 +1199,7 @@ function updateDetailSheet(totals) {
                 <th>Date</th>
                 <th>Type</th>
                 <th class="center">Hours</th>
+                ${showOTCols ? '<th class="center">Reg</th><th class="center">OT</th><th class="center">DT</th>' : ''}
                 <th class="center">Per Diem</th>
                 <th class="center">Miles</th>
                 <th class="center">Hotel</th>
@@ -1128,12 +1233,32 @@ function updateDetailSheet(totals) {
         const notesDisplay = entry.notes || '-';
         const hoursDisplay = entry.hours > 0 ? entry.hours.toFixed(1) : '-';
 
+        // Calculate per-entry OT breakdown
+        let otColsHtml = '';
+        if (showOTCols) {
+            let reg = 0, ot = 0, dt = 0;
+            if (entry.type === 'Work' && entry.hours > 0) {
+                if (entry.hours <= rates.otThreshold1) {
+                    reg = entry.hours;
+                } else if (entry.hours <= rates.otThreshold2) {
+                    reg = rates.otThreshold1;
+                    ot = entry.hours - rates.otThreshold1;
+                } else {
+                    reg = rates.otThreshold1;
+                    ot = rates.otThreshold2 - rates.otThreshold1;
+                    dt = entry.hours - rates.otThreshold2;
+                }
+            }
+            otColsHtml = `<td class="center">${reg > 0 ? reg.toFixed(1) : '-'}</td><td class="center">${ot > 0 ? ot.toFixed(1) : '-'}</td><td class="center">${dt > 0 ? dt.toFixed(1) : '-'}</td>`;
+        }
+
         if (hasHours) {
             return `
                 <tr>
                     <td>${entry.date ? formatDate(entry.date) : '-'}</td>
                     <td>${escapeHtml(entry.type)}</td>
                     <td class="center">${escapeHtml(hoursDisplay)}</td>
+                    ${otColsHtml}
                     <td class="center">${escapeHtml(entry.perDiem)}</td>
                     <td class="center">${milesDisplay}</td>
                     <td class="center">${hotelDisplay}</td>
@@ -1212,6 +1337,17 @@ function updateDetailSheet(totals) {
     document.getElementById('sumMileageRate').textContent = totals.mileageRate.toFixed(2);
     document.getElementById('sumMileageTotal').textContent = formatCurrency(totals.mileageTotal);
     document.getElementById('sumHotelTotal').textContent = formatCurrency(totals.hotelTotal);
+
+    // Expenses summary row
+    const sumExpRow = document.getElementById('sumExpensesRow');
+    if (totals.expensesTotal > 0) {
+        sumExpRow.classList.remove('is-hidden');
+        document.getElementById('sumExpensesLabel').textContent = `Expenses (${totals.expenseItems.length} items)`;
+        document.getElementById('sumExpensesTotal').textContent = formatCurrency(totals.expensesTotal);
+    } else {
+        sumExpRow.classList.add('is-hidden');
+    }
+
     document.getElementById('sumGrandTotal').textContent = formatCurrency(totals.grandTotal);
 }
 
@@ -1291,6 +1427,10 @@ function collectFormData() {
             miles: e.miles,
             hotel: e.hotel,
             notes: e.notes
+        })),
+        expenseEntries: expenseEntries.filter(e => e.description || e.amount).map(e => ({
+            description: e.description,
+            amount: e.amount
         })),
         attachments: document.getElementById('attachments').value
     };
@@ -1447,6 +1587,18 @@ function populateFormData(data) {
         renderDailyEntries();
     }
 
+    // Expense entries
+    if (data.expenseEntries && data.expenseEntries.length > 0) {
+        expenseEntries = data.expenseEntries.map(e => ({
+            id: nextEntryId(),
+            description: e.description || '',
+            amount: e.amount || ''
+        }));
+    } else {
+        expenseEntries = [];
+    }
+    renderExpenseEntries();
+
     if (data.attachments) {
         document.getElementById('attachments').value = data.attachments;
     }
@@ -1520,6 +1672,7 @@ let _clearSnapshot = null;
 
 function autoSave() {
     saveDailyEntriesFromDOM();
+    saveExpenseEntriesFromDOM();
     localStorage.setItem('invoice-autosave', JSON.stringify(collectFormData()));
 }
 
@@ -1623,6 +1776,17 @@ function exportCSV() {
         csv += `\nWeekly OT Summary (Mon-Sun weeks)\n`;
         csv += `Weekly Threshold,${rates.otWeeklyThreshold} hrs\n`;
         csv += `Weekly OT Multiplier,${rates.otWeeklyMultiplier}x\n`;
+    }
+
+    // Append expenses if any
+    saveExpenseEntriesFromDOM();
+    const expenses = expenseEntries.filter(e => e.description && parseFloat(e.amount) > 0);
+    if (expenses.length > 0) {
+        csv += `\nExpenses\n`;
+        csv += `Description,Amount\n`;
+        expenses.forEach(e => {
+            csv += `"${(e.description || '').replace(/"/g, '""')}",${parseFloat(e.amount).toFixed(2)}\n`;
+        });
     }
 
     const blob = new Blob([csv], { type: 'text/csv' });
@@ -2105,6 +2269,8 @@ function clearForm() {
 
     dailyEntries = [];
     addDailyEntry();
+    expenseEntries = [];
+    renderExpenseEntries();
     const showMileageEl = document.getElementById('showMileage');
     const showHotelEl = document.getElementById('showHotel');
     if (showMileageEl) showMileageEl.checked = true;
@@ -2118,6 +2284,7 @@ function clearForm() {
 function saveToFile() {
     if (!validateForm()) return;
     saveDailyEntriesFromDOM();
+    saveExpenseEntriesFromDOM();
 
     const data = collectFormData();
     const json = JSON.stringify(data, null, 2);

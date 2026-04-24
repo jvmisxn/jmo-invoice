@@ -410,6 +410,21 @@
                 <!-- Tab: Extras -->
                 <div id="tab-expenses" class="tab-content" role="tabpanel" aria-labelledby="tab-btn-expenses" hidden>
                     <div class="form-section">
+                        <div class="section-header section-header-collapsible" data-section="expenses">
+                            <div class="section-header-left">
+                                <span class="section-icon">💲</span>
+                                <h3>Expenses</h3>
+                            </div>
+                            <svg class="collapse-icon" width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                        </div>
+                        <div class="section-content" data-section="expenses">
+                            <div class="entry-actions-row" style="margin-bottom: 10px;">
+                                <button class="btn btn-sm btn-primary" id="addExpenseBtn" type="button">+ Add Expense</button>
+                            </div>
+                            <div id="expenseEntries"></div>
+                        </div>
+                    </div>
+                    <div class="form-section">
                         <div class="section-header section-header-collapsible" data-section="attachments">
                             <div class="section-header-left">
                                 <span class="section-icon">📎</span>
@@ -449,6 +464,10 @@
                         <div class="total-row">
                             <span class="total-label">Hotel</span>
                             <span class="total-value font-mono">$<span id="liveHotelTotal">0.00</span></span>
+                        </div>
+                        <div class="total-row is-hidden" id="liveExpensesRow">
+                            <span class="total-label" id="liveExpensesLabel">Expenses</span>
+                            <span class="total-value font-mono">$<span id="liveExpensesTotal">0.00</span></span>
                         </div>
                         <div class="total-row grand-total">
                             <span class="total-label">Grand Total</span>
@@ -616,6 +635,10 @@
                             <tr>
                                 <td>Hotel (travel nights)</td>
                                 <td>$<span id="sumHotelTotal">0.00</span></td>
+                            </tr>
+                            <tr class="is-hidden" id="sumExpensesRow">
+                                <td id="sumExpensesLabel">Expenses</td>
+                                <td>$<span id="sumExpensesTotal">0.00</span></td>
                             </tr>
                             <tr>
                                 <td>Grand Total</td>
