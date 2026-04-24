@@ -218,8 +218,10 @@ function getRates() {
     const payType = getPayType();
     let dayRate = 0, hourlyRate = 0, fixedAmount = 0, fixedDescription = '', perDiemRate = 0;
 
+    let stdHoursPerDay = 10;
     if (payType === 'daily') {
         dayRate = parseFloat(document.getElementById('dayRate')?.value) || 300;
+        stdHoursPerDay = parseFloat(document.getElementById('stdHoursPerDay')?.value) || 10;
         perDiemRate = parseFloat(document.getElementById('perDiemRate')?.value) || 75;
     } else if (payType === 'hourly') {
         hourlyRate = parseFloat(document.getElementById('hourlyRate')?.value) || 50;
@@ -243,7 +245,7 @@ function getRates() {
     const dailyOT = enableOT && (otPreset === 'california' || otPreset === 'custom');
     const weeklyOT = enableOT && (otPreset === 'california' || otPreset === 'federal' || otPreset === 'custom');
 
-    return { payType, dayRate, hourlyRate, fixedAmount, fixedDescription, perDiemRate,
+    return { payType, dayRate, stdHoursPerDay, hourlyRate, fixedAmount, fixedDescription, perDiemRate,
         enableOT, otPreset, dailyOT, weeklyOT,
         otThreshold1, otMultiplier1, otThreshold2, otMultiplier2,
         otWeeklyThreshold, otWeeklyMultiplier };
@@ -785,7 +787,7 @@ function calculateTotals() {
     let laborTotal = 0;
     let overtimeTotal = 0;
     // Implied hourly rate for daily pay OT calculations (day rate / standard 8-hour day)
-    const impliedHourly = rates.dayRate / 8;
+    const impliedHourly = rates.dayRate / rates.stdHoursPerDay;
 
     if (rates.payType === 'daily') {
         // Base labor is always workDays * dayRate
@@ -1455,6 +1457,7 @@ function collectFormData() {
         rates: {
             payType: document.getElementById('payType').value,
             dayRate: parseFloat(document.getElementById('dayRate').value) || 300,
+            stdHoursPerDay: parseFloat(document.getElementById('stdHoursPerDay').value) || 10,
             perDiemRate: parseFloat(document.getElementById('perDiemRate').value) || 75,
             hourlyRate: parseFloat(document.getElementById('hourlyRate').value) || 50,
             perDiemRateHourly: parseFloat(document.getElementById('perDiemRateHourly').value) || 75,
@@ -1549,6 +1552,7 @@ function populateFormData(data) {
     if (data.rates) {
         document.getElementById('payType').value = data.rates.payType || 'daily';
         document.getElementById('dayRate').value = data.rates.dayRate || 300;
+        document.getElementById('stdHoursPerDay').value = data.rates.stdHoursPerDay || 10;
         document.getElementById('perDiemRate').value = data.rates.perDiemRate || 75;
         document.getElementById('hourlyRate').value = data.rates.hourlyRate || 50;
         document.getElementById('perDiemRateHourly').value = data.rates.perDiemRateHourly || 75;
@@ -1899,6 +1903,7 @@ function saveProfile() {
         rates: {
             payType: document.getElementById('payType').value,
             dayRate: document.getElementById('dayRate').value,
+            stdHoursPerDay: document.getElementById('stdHoursPerDay').value,
             perDiemRate: document.getElementById('perDiemRate').value,
             hourlyRate: document.getElementById('hourlyRate').value,
             perDiemRateHourly: document.getElementById('perDiemRateHourly').value,
@@ -1937,6 +1942,7 @@ function loadProfile(name) {
     if (profile.rates) {
         document.getElementById('payType').value = profile.rates.payType || 'daily';
         document.getElementById('dayRate').value = profile.rates.dayRate || 300;
+        document.getElementById('stdHoursPerDay').value = profile.rates.stdHoursPerDay || 10;
         document.getElementById('perDiemRate').value = profile.rates.perDiemRate || 75;
         document.getElementById('hourlyRate').value = profile.rates.hourlyRate || 50;
         document.getElementById('perDiemRateHourly').value = profile.rates.perDiemRateHourly || 75;
@@ -2296,6 +2302,8 @@ function clearForm() {
             el.value = '0.70';
         } else if (el.type === 'number' && el.id === 'dayRate') {
             el.value = '300';
+        } else if (el.type === 'number' && el.id === 'stdHoursPerDay') {
+            el.value = '10';
         } else if (el.type === 'number' && (el.id === 'perDiemRate' || el.id === 'perDiemRateHourly' || el.id === 'perDiemRateFixed')) {
             el.value = '75';
         } else if (el.type === 'number' && el.id === 'hourlyRate') {
