@@ -68,6 +68,10 @@
                     <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                     History
                 </button>
+                <button class="btn btn-secondary" id="numberLogBtn" title="Invoice number log">
+                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 20l4-16m2 16l4-16M6 9h14M4 15h14"/></svg>
+                    # Log
+                </button>
                 <button class="btn btn-ghost" id="clearBtn" title="Clear all">
                     <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
                 </button>
@@ -275,27 +279,51 @@
                                     </label>
                                 </div>
                                 <div id="otFields" class="is-hidden">
-                                    <div class="form-row">
-                                        <div class="form-group">
-                                            <label for="otThreshold1">OT after (hrs/day)</label>
-                                            <input type="number" id="otThreshold1" step="0.5" value="8" min="0" placeholder="8" aria-label="Overtime threshold hours">
+                                    <div class="form-group" style="margin-bottom: 10px;">
+                                        <label for="otPreset">OT Rule</label>
+                                        <select id="otPreset" aria-label="Overtime rule preset">
+                                            <option value="california">California (Daily + Weekly)</option>
+                                            <option value="federal">Federal / NC (Weekly Only)</option>
+                                            <option value="custom">Custom</option>
+                                        </select>
+                                    </div>
+                                    <div id="otDailyFields">
+                                        <span class="field-hint" style="margin-bottom: 6px; display: block;">Daily thresholds (per day)</span>
+                                        <div class="form-row">
+                                            <div class="form-group">
+                                                <label for="otThreshold1">OT after (hrs/day)</label>
+                                                <input type="number" id="otThreshold1" step="0.5" value="8" min="0" placeholder="8" aria-label="Overtime threshold hours">
+                                            </div>
+                                            <div class="form-group">
+                                                <label for="otMultiplier1">OT Multiplier</label>
+                                                <input type="number" id="otMultiplier1" step="0.25" value="1.5" min="1" placeholder="1.5" aria-label="Overtime multiplier">
+                                            </div>
                                         </div>
-                                        <div class="form-group">
-                                            <label for="otMultiplier1">OT Multiplier</label>
-                                            <input type="number" id="otMultiplier1" step="0.25" value="1.5" min="1" placeholder="1.5" aria-label="Overtime multiplier">
+                                        <div class="form-row">
+                                            <div class="form-group">
+                                                <label for="otThreshold2">Double-time after (hrs/day)</label>
+                                                <input type="number" id="otThreshold2" step="0.5" value="12" min="0" placeholder="12" aria-label="Double-time threshold hours">
+                                            </div>
+                                            <div class="form-group">
+                                                <label for="otMultiplier2">DT Multiplier</label>
+                                                <input type="number" id="otMultiplier2" step="0.25" value="2" min="1" placeholder="2" aria-label="Double-time multiplier">
+                                            </div>
                                         </div>
                                     </div>
-                                    <div class="form-row">
-                                        <div class="form-group">
-                                            <label for="otThreshold2">Double-time after (hrs/day)</label>
-                                            <input type="number" id="otThreshold2" step="0.5" value="12" min="0" placeholder="12" aria-label="Double-time threshold hours">
-                                        </div>
-                                        <div class="form-group">
-                                            <label for="otMultiplier2">DT Multiplier</label>
-                                            <input type="number" id="otMultiplier2" step="0.25" value="2" min="1" placeholder="2" aria-label="Double-time multiplier">
+                                    <div id="otWeeklyFields">
+                                        <span class="field-hint" style="margin-bottom: 6px; display: block;">Weekly threshold (Mon–Sun)</span>
+                                        <div class="form-row">
+                                            <div class="form-group">
+                                                <label for="otWeeklyThreshold">OT after (hrs/week)</label>
+                                                <input type="number" id="otWeeklyThreshold" step="1" value="40" min="0" placeholder="40" aria-label="Weekly overtime threshold">
+                                            </div>
+                                            <div class="form-group">
+                                                <label for="otWeeklyMultiplier">Weekly OT Multiplier</label>
+                                                <input type="number" id="otWeeklyMultiplier" step="0.25" value="1.5" min="1" placeholder="1.5" aria-label="Weekly overtime multiplier">
+                                            </div>
                                         </div>
                                     </div>
-                                    <span class="field-hint">For daily rate: multiplier applies to the full day rate. For hourly: applies to hours beyond each threshold.</span>
+                                    <span class="field-hint">California: daily (8h OT, 12h DT) + weekly (40h). Federal: weekly 40h only.</span>
                                 </div>
                             </div>
                         </div>

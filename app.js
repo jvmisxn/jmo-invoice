@@ -41,11 +41,13 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('fileInput')?.addEventListener('change', handleFileLoad);
     document.getElementById('payType')?.addEventListener('change', togglePayTypeFields);
     document.getElementById('enableOvertime')?.addEventListener('change', toggleOTFields);
+    document.getElementById('otPreset')?.addEventListener('change', () => applyOTPreset(true));
     document.getElementById('generateDateRangeBtn')?.addEventListener('click', generateDateRange);
     document.getElementById('addDailyEntryBtn')?.addEventListener('click', addDailyEntry);
     document.getElementById('sortEntriesBtn')?.addEventListener('click', sortEntriesByDate);
     document.getElementById('exportPdfBtn')?.addEventListener('click', exportPDF);
     document.getElementById('historyBtn')?.addEventListener('click', showHistoryModal);
+    document.getElementById('numberLogBtn')?.addEventListener('click', showInvoiceNumberLog);
 
     // Profile management
     document.getElementById('saveProfileBtn')?.addEventListener('click', saveProfile);
@@ -227,18 +229,61 @@ function getRates() {
     }
 
     const enableOT = document.getElementById('enableOvertime')?.checked || false;
+    const otPreset = document.getElementById('otPreset')?.value || 'california';
     const otThreshold1 = parseFloat(document.getElementById('otThreshold1')?.value) || 8;
     const otMultiplier1 = parseFloat(document.getElementById('otMultiplier1')?.value) || 1.5;
     const otThreshold2 = parseFloat(document.getElementById('otThreshold2')?.value) || 12;
     const otMultiplier2 = parseFloat(document.getElementById('otMultiplier2')?.value) || 2;
+    const otWeeklyThreshold = parseFloat(document.getElementById('otWeeklyThreshold')?.value) || 40;
+    const otWeeklyMultiplier = parseFloat(document.getElementById('otWeeklyMultiplier')?.value) || 1.5;
 
-    return { payType, dayRate, hourlyRate, fixedAmount, fixedDescription, perDiemRate, enableOT, otThreshold1, otMultiplier1, otThreshold2, otMultiplier2 };
+    // Determine which OT modes are active based on preset
+    const dailyOT = enableOT && (otPreset === 'california' || otPreset === 'custom');
+    const weeklyOT = enableOT && (otPreset === 'california' || otPreset === 'federal' || otPreset === 'custom');
+
+    return { payType, dayRate, hourlyRate, fixedAmount, fixedDescription, perDiemRate,
+        enableOT, otPreset, dailyOT, weeklyOT,
+        otThreshold1, otMultiplier1, otThreshold2, otMultiplier2,
+        otWeeklyThreshold, otWeeklyMultiplier };
 }
 
 function toggleOTFields() {
     const enabled = document.getElementById('enableOvertime')?.checked || false;
     const fields = document.getElementById('otFields');
     if (fields) fields.style.display = enabled ? 'block' : 'none';
+    applyOTPreset();
+    updateLiveTotals();
+}
+
+function applyOTPreset(setDefaults) {
+    const preset = document.getElementById('otPreset')?.value || 'california';
+    const dailyFields = document.getElementById('otDailyFields');
+    const weeklyFields = document.getElementById('otWeeklyFields');
+    if (!dailyFields || !weeklyFields) return;
+
+    if (preset === 'california') {
+        dailyFields.style.display = 'block';
+        weeklyFields.style.display = 'block';
+        if (setDefaults) {
+            document.getElementById('otThreshold1').value = '8';
+            document.getElementById('otMultiplier1').value = '1.5';
+            document.getElementById('otThreshold2').value = '12';
+            document.getElementById('otMultiplier2').value = '2';
+            document.getElementById('otWeeklyThreshold').value = '40';
+            document.getElementById('otWeeklyMultiplier').value = '1.5';
+        }
+    } else if (preset === 'federal') {
+        dailyFields.style.display = 'none';
+        weeklyFields.style.display = 'block';
+        if (setDefaults) {
+            document.getElementById('otWeeklyThreshold').value = '40';
+            document.getElementById('otWeeklyMultiplier').value = '1.5';
+        }
+    } else {
+        // Custom — show everything, never overwrite values
+        dailyFields.style.display = 'block';
+        weeklyFields.style.display = 'block';
+    }
     updateLiveTotals();
 }
 
@@ -551,6 +596,18 @@ function hideMobilePreview() {
 }
 
 // ========== CALCULATIONS ==========
+// Helper: get ISO week key (Mon-Sun) for a date string
+function getWeekKey(dateStr) {
+    if (!dateStr) return 'unknown';
+    const d = new Date(dateStr + 'T12:00:00'); // noon to avoid timezone shift
+    // Get Monday of the week
+    const day = d.getDay(); // 0=Sun..6=Sat
+    const diff = day === 0 ? -6 : 1 - day; // offset to Monday
+    const monday = new Date(d);
+    monday.setDate(d.getDate() + diff);
+    return monday.toISOString().slice(0, 10);
+}
+
 function calculateTotals() {
     const rates = getRates();
     const dailyRows = document.querySelectorAll('#dailyEntries .entry-card');
@@ -562,14 +619,18 @@ function calculateTotals() {
 
     // Overtime accumulators
     let regHours = 0;     // Hours at 1x (hourly)
-    let otHours = 0;      // Hours at OT multiplier (hourly)
-    let dtHours = 0;      // Hours at DT multiplier (hourly)
+    let otHours = 0;      // Hours at daily OT multiplier (hourly)
+    let dtHours = 0;      // Hours at daily DT multiplier (hourly)
+    let weeklyOTHours = 0; // Hours at weekly OT multiplier (hourly)
     let regDays = 0;      // Days at 1x (daily)
-    let otDays = 0;       // Days at OT multiplier (daily)
+
+    // Collect per-entry data for weekly calculation
+    const entryData = [];
 
     dailyRows.forEach(row => {
         const type = row.querySelector('.daily-type')?.value;
         const perDiem = row.querySelector('.daily-perdiem')?.value;
+        const date = row.querySelector('.daily-date')?.value || '';
         const clockIn = row.querySelector('.daily-clockin')?.value || '';
         const clockOut = row.querySelector('.daily-clockout')?.value || '';
         const hours = calculateHoursFromClock(clockIn, clockOut);
@@ -579,9 +640,10 @@ function calculateTotals() {
         if (type === 'Work') {
             workDays++;
             totalHours += hours;
+            entryData.push({ date, hours, type });
 
-            if (rates.enableOT && rates.payType === 'hourly' && hours > 0) {
-                // Break hours into reg / OT / DT for this day
+            // Apply daily OT rules (per-entry)
+            if (rates.dailyOT && rates.payType === 'hourly' && hours > 0) {
                 if (hours <= rates.otThreshold1) {
                     regHours += hours;
                 } else if (hours <= rates.otThreshold2) {
@@ -592,21 +654,56 @@ function calculateTotals() {
                     otHours += rates.otThreshold2 - rates.otThreshold1;
                     dtHours += hours - rates.otThreshold2;
                 }
-            } else if (rates.enableOT && rates.payType === 'daily') {
-                // For daily rate OT: check if hours exceed threshold -> OT day
+            } else if (rates.dailyOT && rates.payType === 'daily') {
                 if (hours > rates.otThreshold2) {
-                    otDays++; // will use higher multiplier
+                    // counted as OT day (handled in labor calc below)
                 } else if (hours > rates.otThreshold1) {
-                    otDays++; // OT day
+                    // counted as OT day
                 } else {
                     regDays++;
                 }
+            } else if (!rates.dailyOT && rates.enableOT) {
+                // No daily rules — all hours start as regular (weekly will reclassify)
+                regHours += hours;
             }
         }
         if (perDiem === 'Y') perDiemDays++;
         totalMiles += miles;
         hotelTotal += hotel;
     });
+
+    // Weekly OT calculation (for hourly pay type)
+    if (rates.weeklyOT && rates.payType === 'hourly') {
+        // Group work entries by week (Mon-Sun)
+        const weekMap = {};
+        entryData.forEach(e => {
+            if (e.type !== 'Work' || e.hours <= 0) return;
+            const wk = getWeekKey(e.date);
+            if (!weekMap[wk]) weekMap[wk] = { totalHours: 0, dailyRegHours: 0, entries: [] };
+            weekMap[wk].totalHours += e.hours;
+            weekMap[wk].entries.push(e);
+
+            // Track how many hours were classified as regular by daily rules
+            if (rates.dailyOT) {
+                const h = e.hours;
+                const dayReg = Math.min(h, rates.otThreshold1);
+                weekMap[wk].dailyRegHours += dayReg;
+            } else {
+                weekMap[wk].dailyRegHours += e.hours;
+            }
+        });
+
+        // For each week, check if regular hours exceed weekly threshold
+        Object.values(weekMap).forEach(week => {
+            const weekRegHours = week.dailyRegHours;
+            if (weekRegHours > rates.otWeeklyThreshold) {
+                const excess = weekRegHours - rates.otWeeklyThreshold;
+                weeklyOTHours += excess;
+                // Move excess from regHours to weeklyOTHours
+                regHours -= excess;
+            }
+        });
+    }
 
     const mileageRate = parseFloat(document.getElementById('mileageRate').value) || 0;
 
@@ -615,9 +712,8 @@ function calculateTotals() {
     let overtimeTotal = 0;
 
     if (rates.payType === 'daily') {
-        if (rates.enableOT) {
-            // For daily: regDays at 1x, otDays we need to figure out which multiplier
-            // Re-scan to get proper breakdown
+        if (rates.enableOT && rates.dailyOT) {
+            // Re-scan for proper day classification
             let otDays1x = 0, otDays15x = 0, otDays2x = 0;
             dailyRows.forEach(row => {
                 const type = row.querySelector('.daily-type')?.value;
@@ -638,7 +734,6 @@ function calculateTotals() {
             const ot2 = otDays2x * rates.dayRate * rates.otMultiplier2;
             overtimeTotal = (ot15 - otDays15x * rates.dayRate) + (ot2 - otDays2x * rates.dayRate);
             laborTotal += otDays15x * rates.dayRate + otDays2x * rates.dayRate;
-            // Store for display
             regDays = otDays1x;
         } else {
             laborTotal = workDays * rates.dayRate;
@@ -646,11 +741,14 @@ function calculateTotals() {
     } else if (rates.payType === 'hourly') {
         if (rates.enableOT) {
             const regTotal = regHours * rates.hourlyRate;
-            const otTotal = otHours * rates.hourlyRate * rates.otMultiplier1;
-            const dtTotal = dtHours * rates.hourlyRate * rates.otMultiplier2;
+            const dailyOTTotal = otHours * rates.hourlyRate * rates.otMultiplier1;
+            const dailyDTTotal = dtHours * rates.hourlyRate * rates.otMultiplier2;
+            const weeklyOTTotal = weeklyOTHours * rates.hourlyRate * rates.otWeeklyMultiplier;
             laborTotal = regTotal;
-            overtimeTotal = (otTotal - otHours * rates.hourlyRate) + (dtTotal - dtHours * rates.hourlyRate);
-            laborTotal += otHours * rates.hourlyRate + dtHours * rates.hourlyRate;
+            overtimeTotal = (dailyOTTotal - otHours * rates.hourlyRate)
+                          + (dailyDTTotal - dtHours * rates.hourlyRate)
+                          + (weeklyOTTotal - weeklyOTHours * rates.hourlyRate);
+            laborTotal += otHours * rates.hourlyRate + dtHours * rates.hourlyRate + weeklyOTHours * rates.hourlyRate;
         } else {
             laborTotal = totalHours * rates.hourlyRate;
         }
@@ -677,13 +775,19 @@ function calculateTotals() {
         laborTotal,
         overtimeTotal,
         enableOT: rates.enableOT,
+        otPreset: rates.otPreset,
+        dailyOT: rates.dailyOT,
+        weeklyOT: rates.weeklyOT,
         otThreshold1: rates.otThreshold1,
         otMultiplier1: rates.otMultiplier1,
         otThreshold2: rates.otThreshold2,
         otMultiplier2: rates.otMultiplier2,
+        otWeeklyThreshold: rates.otWeeklyThreshold,
+        otWeeklyMultiplier: rates.otWeeklyMultiplier,
         regHours,
         otHours,
         dtHours,
+        weeklyOTHours,
         regDays,
         perDiemTotal,
         mileageTotal,
@@ -719,8 +823,9 @@ function updateLiveTotalsFromTotals(totals) {
         let otLabel = 'Overtime';
         if (totals.payType === 'hourly') {
             const parts = [];
-            if (totals.otHours > 0) parts.push(`${totals.otHours.toFixed(1)}h @ ${totals.otMultiplier1}x`);
-            if (totals.dtHours > 0) parts.push(`${totals.dtHours.toFixed(1)}h @ ${totals.otMultiplier2}x`);
+            if (totals.otHours > 0) parts.push(`${totals.otHours.toFixed(1)}h daily @ ${totals.otMultiplier1}x`);
+            if (totals.dtHours > 0) parts.push(`${totals.dtHours.toFixed(1)}h daily @ ${totals.otMultiplier2}x`);
+            if (totals.weeklyOTHours > 0) parts.push(`${totals.weeklyOTHours.toFixed(1)}h weekly @ ${totals.otWeeklyMultiplier}x`);
             otLabel = `OT (${parts.join(' + ')})`;
         } else if (totals.payType === 'daily') {
             otLabel = `OT (${totals.workDays - totals.regDays} days at premium)`;
@@ -865,6 +970,16 @@ function updatePreview() {
                         <td>${totals.dtHours.toFixed(1)} hours</td>
                         <td class="font-mono">${formatCurrency(totals.hourlyRate * totals.otMultiplier2)}/hr</td>
                         <td class="font-mono">${formatCurrency(totals.dtHours * totals.hourlyRate * totals.otMultiplier2)}</td>
+                    </tr>
+                `);
+            }
+            if (totals.weeklyOTHours > 0) {
+                lineItemRows.push(`
+                    <tr class="item-row">
+                        <td>Weekly Overtime (${totals.otWeeklyMultiplier}x)</td>
+                        <td>${totals.weeklyOTHours.toFixed(1)} hours</td>
+                        <td class="font-mono">${formatCurrency(totals.hourlyRate * totals.otWeeklyMultiplier)}/hr</td>
+                        <td class="font-mono">${formatCurrency(totals.weeklyOTHours * totals.hourlyRate * totals.otWeeklyMultiplier)}</td>
                     </tr>
                 `);
             }
@@ -1072,9 +1187,13 @@ function updateDetailSheet(totals) {
         let otDesc = '';
         if (totals.payType === 'hourly') {
             const parts = [];
-            if (totals.otHours > 0) parts.push(`${totals.otHours.toFixed(1)}h x $${formatCurrency(totals.hourlyRate * totals.otMultiplier1)}`);
-            if (totals.dtHours > 0) parts.push(`${totals.dtHours.toFixed(1)}h x $${formatCurrency(totals.hourlyRate * totals.otMultiplier2)}`);
-            otDesc = parts.join(' + ') + ` = $${formatCurrency(totals.overtimeTotal + totals.otHours * totals.hourlyRate + totals.dtHours * totals.hourlyRate)}`;
+            if (totals.otHours > 0) parts.push(`${totals.otHours.toFixed(1)}h daily x $${formatCurrency(totals.hourlyRate * totals.otMultiplier1)}`);
+            if (totals.dtHours > 0) parts.push(`${totals.dtHours.toFixed(1)}h DT x $${formatCurrency(totals.hourlyRate * totals.otMultiplier2)}`);
+            if (totals.weeklyOTHours > 0) parts.push(`${totals.weeklyOTHours.toFixed(1)}h weekly x $${formatCurrency(totals.hourlyRate * totals.otWeeklyMultiplier)}`);
+            const allOTPay = (totals.otHours * totals.hourlyRate * totals.otMultiplier1)
+                           + (totals.dtHours * totals.hourlyRate * totals.otMultiplier2)
+                           + (totals.weeklyOTHours * totals.hourlyRate * totals.otWeeklyMultiplier);
+            otDesc = parts.join(' + ') + ` = $${formatCurrency(allOTPay)}`;
             document.getElementById('sumOTLabel').textContent = 'OT / DT Hours';
         } else {
             const otDayCount = totals.workDays - totals.regDays;
@@ -1155,10 +1274,13 @@ function collectFormData() {
             perDiemRateFixed: parseFloat(document.getElementById('perDiemRateFixed').value) || 75,
             mileage: parseFloat(document.getElementById('mileageRate').value) || 0.70,
             enableOT: document.getElementById('enableOvertime')?.checked || false,
+            otPreset: document.getElementById('otPreset')?.value || 'california',
             otThreshold1: parseFloat(document.getElementById('otThreshold1')?.value) || 8,
             otMultiplier1: parseFloat(document.getElementById('otMultiplier1')?.value) || 1.5,
             otThreshold2: parseFloat(document.getElementById('otThreshold2')?.value) || 12,
-            otMultiplier2: parseFloat(document.getElementById('otMultiplier2')?.value) || 2
+            otMultiplier2: parseFloat(document.getElementById('otMultiplier2')?.value) || 2,
+            otWeeklyThreshold: parseFloat(document.getElementById('otWeeklyThreshold')?.value) || 40,
+            otWeeklyMultiplier: parseFloat(document.getElementById('otWeeklyMultiplier')?.value) || 1.5
         },
         dailyEntries: dailyEntries.map(e => ({
             date: e.date,
@@ -1244,10 +1366,13 @@ function populateFormData(data) {
         // OT settings
         const otCheckbox = document.getElementById('enableOvertime');
         if (otCheckbox) otCheckbox.checked = data.rates.enableOT || false;
+        document.getElementById('otPreset').value = data.rates.otPreset || 'california';
         document.getElementById('otThreshold1').value = data.rates.otThreshold1 || 8;
         document.getElementById('otMultiplier1').value = data.rates.otMultiplier1 || 1.5;
         document.getElementById('otThreshold2').value = data.rates.otThreshold2 || 12;
         document.getElementById('otMultiplier2').value = data.rates.otMultiplier2 || 2;
+        document.getElementById('otWeeklyThreshold').value = data.rates.otWeeklyThreshold || 40;
+        document.getElementById('otWeeklyMultiplier').value = data.rates.otWeeklyMultiplier || 1.5;
         togglePayTypeFields();
         toggleOTFields();
     }
@@ -1462,7 +1587,7 @@ function exportCSV() {
 
     let csv = '';
     if (showOT) {
-        csv = 'Date,Type,Clock In,Clock Out,Hours,Reg Hrs,OT Hrs,DT Hrs,Per Diem,Miles,Hotel,Notes\n';
+        csv = 'Date,Type,Clock In,Clock Out,Hours,Reg Hrs,Daily OT Hrs,Daily DT Hrs,Per Diem,Miles,Hotel,Notes\n';
     } else if (hasHours) {
         csv = 'Date,Type,Clock In,Clock Out,Hours,Per Diem,Miles,Hotel,Notes\n';
     } else {
@@ -1472,8 +1597,8 @@ function exportCSV() {
     sortedDaily.forEach(entry => {
         const hours = calculateHoursFromClock(entry.clockIn, entry.clockOut);
         if (showOT) {
-            let reg = 0, ot = 0, dt = 0;
-            if (entry.type === 'Work' && hours > 0) {
+            let reg = hours, ot = 0, dt = 0;
+            if (entry.type === 'Work' && hours > 0 && rates.dailyOT) {
                 if (hours <= rates.otThreshold1) {
                     reg = hours;
                 } else if (hours <= rates.otThreshold2) {
@@ -1492,6 +1617,13 @@ function exportCSV() {
             csv += `${entry.date || ''},${entry.type || ''},${entry.perDiem || ''},${entry.miles || 0},${entry.hotel || 0},"${(entry.notes || '').replace(/"/g, '""')}"\n`;
         }
     });
+
+    // Append weekly OT summary if applicable
+    if (showOT && rates.weeklyOT) {
+        csv += `\nWeekly OT Summary (Mon-Sun weeks)\n`;
+        csv += `Weekly Threshold,${rates.otWeeklyThreshold} hrs\n`;
+        csv += `Weekly OT Multiplier,${rates.otWeeklyMultiplier}x\n`;
+    }
 
     const blob = new Blob([csv], { type: 'text/csv' });
     const url = URL.createObjectURL(blob);
@@ -1530,13 +1662,17 @@ function refreshProfileDropdown() {
 }
 
 function saveProfile() {
-    const name = document.getElementById('contractorName').value.trim();
-    if (!name) {
-        showToast('Enter a contractor name first', 'error');
+    const contractorName = document.getElementById('contractorName').value.trim();
+    const currentSelection = document.getElementById('profileSelector')?.value || '';
+    const defaultName = currentSelection || contractorName || '';
+    const name = prompt('Profile name:', defaultName);
+    if (!name || !name.trim()) {
+        showToast('Profile name is required', 'error');
         return;
     }
+    const trimmed = name.trim();
     const profiles = getProfiles();
-    profiles[name] = {
+    profiles[trimmed] = {
         contractor: {
             name: document.getElementById('contractorName').value,
             address: document.getElementById('contractorAddress').value,
@@ -1552,13 +1688,21 @@ function saveProfile() {
             fixedAmount: document.getElementById('fixedAmount').value,
             fixedDescription: document.getElementById('fixedDescription').value,
             perDiemRateFixed: document.getElementById('perDiemRateFixed').value,
-            mileage: document.getElementById('mileageRate').value
+            mileage: document.getElementById('mileageRate').value,
+            enableOT: document.getElementById('enableOvertime')?.checked || false,
+            otPreset: document.getElementById('otPreset')?.value || 'california',
+            otThreshold1: document.getElementById('otThreshold1')?.value || '8',
+            otMultiplier1: document.getElementById('otMultiplier1')?.value || '1.5',
+            otThreshold2: document.getElementById('otThreshold2')?.value || '12',
+            otMultiplier2: document.getElementById('otMultiplier2')?.value || '2',
+            otWeeklyThreshold: document.getElementById('otWeeklyThreshold')?.value || '40',
+            otWeeklyMultiplier: document.getElementById('otWeeklyMultiplier')?.value || '1.5'
         }
     };
     saveProfiles(profiles);
     refreshProfileDropdown();
-    document.getElementById('profileSelector').value = name;
-    showToast(`Profile "${name}" saved`);
+    document.getElementById('profileSelector').value = trimmed;
+    showToast(`Profile "${trimmed}" saved`);
 }
 
 function loadProfile(name) {
@@ -1583,6 +1727,18 @@ function loadProfile(name) {
         document.getElementById('fixedDescription').value = profile.rates.fixedDescription || '';
         document.getElementById('perDiemRateFixed').value = profile.rates.perDiemRateFixed || 75;
         document.getElementById('mileageRate').value = profile.rates.mileage || 0.70;
+        const otCheckbox = document.getElementById('enableOvertime');
+        if (otCheckbox) {
+            otCheckbox.checked = profile.rates.enableOT || false;
+            document.getElementById('otPreset').value = profile.rates.otPreset || 'california';
+            document.getElementById('otThreshold1').value = profile.rates.otThreshold1 || '8';
+            document.getElementById('otMultiplier1').value = profile.rates.otMultiplier1 || '1.5';
+            document.getElementById('otThreshold2').value = profile.rates.otThreshold2 || '12';
+            document.getElementById('otMultiplier2').value = profile.rates.otMultiplier2 || '2';
+            document.getElementById('otWeeklyThreshold').value = profile.rates.otWeeklyThreshold || '40';
+            document.getElementById('otWeeklyMultiplier').value = profile.rates.otWeeklyMultiplier || '1.5';
+            toggleOTFields();
+        }
         togglePayTypeFields();
     }
     updateLiveTotals();
@@ -1604,9 +1760,20 @@ function deleteProfile() {
     showToast(`Profile "${name}" deleted`);
 }
 
-// ========== INVOICE NUMBER AUTO-INCREMENT ==========
+// ========== INVOICE NUMBER LOG & AUTO-INCREMENT ==========
+function getInvoiceNumberLog() {
+    try {
+        return JSON.parse(localStorage.getItem('invoice-number-log') || '[]');
+    } catch { return []; }
+}
+
+function saveInvoiceNumberLog(log) {
+    localStorage.setItem('invoice-number-log', JSON.stringify(log));
+}
+
 function suggestNextInvoiceNumber() {
-    const lastNum = localStorage.getItem('invoice-last-number');
+    const log = getInvoiceNumberLog();
+    const lastNum = log.length > 0 ? log[log.length - 1].number : localStorage.getItem('invoice-last-number');
     if (!lastNum) return;
     const match = lastNum.match(/^(.*?)(\d+)$/);
     if (match) {
@@ -1619,9 +1786,84 @@ function suggestNextInvoiceNumber() {
 
 function trackInvoiceNumber() {
     const num = document.getElementById('invoiceNumber').value.trim();
-    if (num) {
-        localStorage.setItem('invoice-last-number', num);
+    if (!num) return;
+    localStorage.setItem('invoice-last-number', num);
+    const log = getInvoiceNumberLog();
+    // Don't add duplicates
+    if (log.some(entry => entry.number === num)) return;
+    const client = document.getElementById('clientCompany')?.value.trim() || '';
+    const date = document.getElementById('invoiceDate')?.value || '';
+    log.push({
+        number: num,
+        client: client,
+        date: date,
+        savedAt: new Date().toISOString()
+    });
+    saveInvoiceNumberLog(log);
+}
+
+function showInvoiceNumberLog() {
+    const log = getInvoiceNumberLog();
+    const container = document.getElementById('modalContainer');
+
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay';
+    overlay.addEventListener('click', (e) => {
+        if (e.target === overlay) overlay.remove();
+    });
+
+    const modal = document.createElement('div');
+    modal.className = 'modal';
+
+    let html = '<button class="modal-close" id="closeNumberLogModal">&times;</button>';
+    html += '<h3>Invoice Number Log</h3>';
+
+    if (log.length === 0) {
+        html += '<div class="history-empty">No invoice numbers logged yet. Numbers are logged when you save or export.</div>';
+    } else {
+        // Show newest first
+        const reversed = [...log].reverse();
+        reversed.forEach((entry, idx) => {
+            const actualIdx = log.length - 1 - idx;
+            const date = entry.date ? formatDate(entry.date) : 'No date';
+            const saved = new Date(entry.savedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+            html += `
+                <div class="history-item" data-idx="${actualIdx}">
+                    <div class="history-item-info">
+                        <div class="history-item-title">${escapeHtml(entry.number)}</div>
+                        <div class="history-item-meta">${escapeHtml(entry.client || 'No client')} &middot; ${date} &middot; Logged ${saved}</div>
+                    </div>
+                    <div class="history-actions">
+                        <button class="btn btn-sm btn-ghost" data-action="delete-number-log" data-idx="${actualIdx}" title="Remove from log">
+                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                        </button>
+                    </div>
+                </div>
+            `;
+        });
     }
+
+    modal.innerHTML = html;
+    overlay.appendChild(modal);
+    container.appendChild(overlay);
+
+    modal.querySelector('#closeNumberLogModal')?.addEventListener('click', () => overlay.remove());
+
+    modal.addEventListener('click', (e) => {
+        const delBtn = e.target.closest('[data-action="delete-number-log"]');
+        if (delBtn) {
+            const idx = Number(delBtn.dataset.idx);
+            const currentLog = getInvoiceNumberLog();
+            currentLog.splice(idx, 1);
+            saveInvoiceNumberLog(currentLog);
+            const row = delBtn.closest('.history-item');
+            if (row) row.remove();
+            if (!modal.querySelector('.history-item')) {
+                modal.insertAdjacentHTML('beforeend', '<div class="history-empty">No invoice numbers logged.</div>');
+            }
+            showToast('Number removed from log');
+        }
+    });
 }
 
 // ========== INVOICE HISTORY (IndexedDB) ==========
@@ -1852,10 +2094,13 @@ function clearForm() {
     // Reset OT settings
     const otCheckbox = document.getElementById('enableOvertime');
     if (otCheckbox) otCheckbox.checked = false;
+    document.getElementById('otPreset').value = 'california';
     document.getElementById('otThreshold1').value = '8';
     document.getElementById('otMultiplier1').value = '1.5';
     document.getElementById('otThreshold2').value = '12';
     document.getElementById('otMultiplier2').value = '2';
+    document.getElementById('otWeeklyThreshold').value = '40';
+    document.getElementById('otWeeklyMultiplier').value = '1.5';
     toggleOTFields();
 
     dailyEntries = [];
