@@ -1366,9 +1366,15 @@ function updateDetailSheet(totals) {
                            + (totals.weeklyOTHours * totals.hourlyRate * totals.otWeeklyMultiplier);
             otDesc = parts.join(' + ') + ` = $${formatCurrency(allOTPay)}`;
             document.getElementById('sumOTLabel').textContent = 'OT / DT Hours';
-        } else {
+        } else if (totals.payType === 'daily') {
+            const parts = [];
             const otDayCount = totals.workDays - totals.regDays;
-            otDesc = `${otDayCount} OT days premium = $${formatCurrency(totals.overtimeTotal)}`;
+            if (otDayCount > 0) parts.push(`${otDayCount} OT days premium`);
+            if (totals.weeklyOTHours > 0) {
+                const weeklyPrem = totals.weeklyOTHours * totals.impliedHourly * (totals.otWeeklyMultiplier - 1);
+                parts.push(`${totals.weeklyOTHours.toFixed(1)}h weekly @ $${formatCurrency(totals.impliedHourly)}/hr x ${totals.otWeeklyMultiplier}x = $${formatCurrency(weeklyPrem)}`);
+            }
+            otDesc = parts.join(' + ') + ` = $${formatCurrency(totals.overtimeTotal)}`;
             document.getElementById('sumOTLabel').textContent = 'Overtime Premium';
         }
         document.getElementById('sumOTValue').textContent = otDesc;
