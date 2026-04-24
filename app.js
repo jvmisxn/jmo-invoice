@@ -1371,8 +1371,9 @@ function updateDetailSheet(totals) {
             const otDayCount = totals.workDays - totals.regDays;
             if (otDayCount > 0) parts.push(`${otDayCount} OT days premium`);
             if (totals.weeklyOTHours > 0) {
-                const weeklyPrem = totals.weeklyOTHours * totals.impliedHourly * (totals.otWeeklyMultiplier - 1);
-                parts.push(`${totals.weeklyOTHours.toFixed(1)}h weekly @ $${formatCurrency(totals.impliedHourly)}/hr x ${totals.otWeeklyMultiplier}x = $${formatCurrency(weeklyPrem)}`);
+                const weeklyPremRate = totals.impliedHourly * (totals.otWeeklyMultiplier - 1);
+                const weeklyPrem = totals.weeklyOTHours * weeklyPremRate;
+                parts.push(`${totals.weeklyOTHours.toFixed(1)}h weekly @ ${formatCurrency(weeklyPremRate)}/hr premium = ${formatCurrency(weeklyPrem)}`);
             }
             otDesc = parts.join(' + ') + ` = $${formatCurrency(totals.overtimeTotal)}`;
             document.getElementById('sumOTLabel').textContent = 'Overtime Premium';
