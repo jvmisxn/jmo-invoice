@@ -744,8 +744,8 @@ function calculateTotals() {
         hotelTotal += hotel;
     });
 
-    // Weekly OT calculation (for hourly pay type)
-    if (rates.weeklyOT && rates.payType === 'hourly') {
+    // Weekly OT calculation (works for both hourly and daily pay types)
+    if (rates.weeklyOT && totalHours > 0) {
         // Group work entries by week (Mon-Sun)
         const weekMap = {};
         entryData.forEach(e => {
@@ -771,8 +771,10 @@ function calculateTotals() {
             if (weekRegHours > rates.otWeeklyThreshold) {
                 const excess = weekRegHours - rates.otWeeklyThreshold;
                 weeklyOTHours += excess;
-                // Move excess from regHours to weeklyOTHours
-                regHours -= excess;
+                // Move excess from regHours to weeklyOTHours (for hourly pay type)
+                if (rates.payType === 'hourly') {
+                    regHours -= excess;
+                }
             }
         });
     }
@@ -782,33 +784,45 @@ function calculateTotals() {
     // Calculate labor total based on pay type
     let laborTotal = 0;
     let overtimeTotal = 0;
+    // Implied hourly rate for daily pay OT calculations (day rate / standard 8-hour day)
+    const impliedHourly = rates.dayRate / 8;
 
     if (rates.payType === 'daily') {
-        if (rates.enableOT && rates.dailyOT) {
-            // Re-scan for proper day classification
-            let otDays1x = 0, otDays15x = 0, otDays2x = 0;
-            dailyRows.forEach(row => {
-                const type = row.querySelector('.daily-type')?.value;
-                if (type !== 'Work') return;
-                const clockIn = row.querySelector('.daily-clockin')?.value || '';
-                const clockOut = row.querySelector('.daily-clockout')?.value || '';
-                const hours = calculateHoursFromClock(clockIn, clockOut);
-                if (hours > rates.otThreshold2) {
-                    otDays2x++;
-                } else if (hours > rates.otThreshold1) {
-                    otDays15x++;
-                } else {
-                    otDays1x++;
-                }
-            });
-            laborTotal = otDays1x * rates.dayRate;
-            const ot15 = otDays15x * rates.dayRate * rates.otMultiplier1;
-            const ot2 = otDays2x * rates.dayRate * rates.otMultiplier2;
-            overtimeTotal = (ot15 - otDays15x * rates.dayRate) + (ot2 - otDays2x * rates.dayRate);
-            laborTotal += otDays15x * rates.dayRate + otDays2x * rates.dayRate;
-            regDays = otDays1x;
-        } else {
-            laborTotal = workDays * rates.dayRate;
+        // Base labor is always workDays * dayRate
+        laborTotal = workDays * rates.dayRate;
+        regDays = workDays;
+
+        if (rates.enableOT) {
+            // Daily OT: classify days by hours worked
+            if (rates.dailyOT) {
+                let otDays1x = 0, otDays15x = 0, otDays2x = 0;
+                dailyRows.forEach(row => {
+                    const type = row.querySelector('.daily-type')?.value;
+                    if (type !== 'Work') return;
+                    const clockIn = row.querySelector('.daily-clockin')?.value || '';
+                    const clockOut = row.querySelector('.daily-clockout')?.value || '';
+                    const hours = calculateHoursFromClock(clockIn, clockOut);
+                    if (hours > rates.otThreshold2) {
+                        otDays2x++;
+                    } else if (hours > rates.otThreshold1) {
+                        otDays15x++;
+                    } else {
+                        otDays1x++;
+                    }
+                });
+                laborTotal = otDays1x * rates.dayRate;
+                const ot15 = otDays15x * rates.dayRate * rates.otMultiplier1;
+                const ot2 = otDays2x * rates.dayRate * rates.otMultiplier2;
+                overtimeTotal = (ot15 - otDays15x * rates.dayRate) + (ot2 - otDays2x * rates.dayRate);
+                laborTotal += otDays15x * rates.dayRate + otDays2x * rates.dayRate;
+                regDays = otDays1x;
+            }
+
+            // Weekly OT for daily rate: premium on excess hours using implied hourly rate
+            if (weeklyOTHours > 0) {
+                const weeklyPremium = weeklyOTHours * impliedHourly * (rates.otWeeklyMultiplier - 1);
+                overtimeTotal += weeklyPremium;
+            }
         }
     } else if (rates.payType === 'hourly') {
         if (rates.enableOT) {
@@ -862,6 +876,7 @@ function calculateTotals() {
         otHours,
         dtHours,
         weeklyOTHours,
+        impliedHourly,
         regDays,
         perDiemTotal,
         mileageTotal,
@@ -904,7 +919,11 @@ function updateLiveTotalsFromTotals(totals) {
             if (totals.weeklyOTHours > 0) parts.push(`${totals.weeklyOTHours.toFixed(1)}h weekly @ ${totals.otWeeklyMultiplier}x`);
             otLabel = `OT (${parts.join(' + ')})`;
         } else if (totals.payType === 'daily') {
-            otLabel = `OT (${totals.workDays - totals.regDays} days at premium)`;
+            const parts = [];
+            const otDays = totals.workDays - totals.regDays;
+            if (otDays > 0) parts.push(`${otDays} OT days`);
+            if (totals.weeklyOTHours > 0) parts.push(`${totals.weeklyOTHours.toFixed(1)}h weekly`);
+            otLabel = `OT (${parts.join(' + ')})`;
         }
         document.getElementById('liveOTLabel').textContent = otLabel;
         document.getElementById('liveOTTotal').textContent = formatCurrency(totals.overtimeTotal);
@@ -1000,22 +1019,49 @@ function updatePreview() {
     if (totals.payType === 'daily' && totals.workDays > 0) {
         lineItemRows.push(`<tr class="category-row"><td colspan="4">Labor</td></tr>`);
         if (totals.enableOT && totals.overtimeTotal > 0) {
-            lineItemRows.push(`
-                <tr class="item-row">
-                    <td>Professional Services - Day Rate (Regular)</td>
-                    <td>${totals.regDays} days</td>
-                    <td class="font-mono">${formatCurrency(totals.dayRate)}</td>
-                    <td class="font-mono">${formatCurrency(totals.regDays * totals.dayRate)}</td>
-                </tr>
-            `);
-            const otDays = totals.workDays - totals.regDays;
-            if (otDays > 0) {
+            // Show base day rate line
+            if (totals.dailyOT) {
+                // Daily OT: show regular days vs OT days
                 lineItemRows.push(`
                     <tr class="item-row">
-                        <td>Overtime Premium</td>
-                        <td>${otDays} days</td>
-                        <td class="font-mono">OT premium</td>
-                        <td class="font-mono">${formatCurrency(totals.overtimeTotal)}</td>
+                        <td>Professional Services - Day Rate (Regular)</td>
+                        <td>${totals.regDays} days</td>
+                        <td class="font-mono">${formatCurrency(totals.dayRate)}</td>
+                        <td class="font-mono">${formatCurrency(totals.regDays * totals.dayRate)}</td>
+                    </tr>
+                `);
+                const otDays = totals.workDays - totals.regDays;
+                if (otDays > 0) {
+                    const dailyOTPremium = totals.overtimeTotal - (totals.weeklyOTHours > 0 ? totals.weeklyOTHours * totals.impliedHourly * (totals.otWeeklyMultiplier - 1) : 0);
+                    lineItemRows.push(`
+                        <tr class="item-row">
+                            <td>Daily Overtime Premium</td>
+                            <td>${otDays} days</td>
+                            <td class="font-mono">OT premium</td>
+                            <td class="font-mono">${formatCurrency(dailyOTPremium)}</td>
+                        </tr>
+                    `);
+                }
+            } else {
+                // Weekly-only OT: all days at standard rate
+                lineItemRows.push(`
+                    <tr class="item-row">
+                        <td>Professional Services - Day Rate</td>
+                        <td>${totals.workDays} days</td>
+                        <td class="font-mono">${formatCurrency(totals.dayRate)}</td>
+                        <td class="font-mono">${formatCurrency(totals.laborTotal)}</td>
+                    </tr>
+                `);
+            }
+            // Weekly OT premium line (for daily rate)
+            if (totals.weeklyOTHours > 0) {
+                const weeklyPremium = totals.weeklyOTHours * totals.impliedHourly * (totals.otWeeklyMultiplier - 1);
+                lineItemRows.push(`
+                    <tr class="item-row">
+                        <td>Weekly Overtime Premium (${totals.weeklyOTHours.toFixed(1)} hrs over ${totals.otWeeklyThreshold})</td>
+                        <td>${totals.weeklyOTHours.toFixed(1)} hrs</td>
+                        <td class="font-mono">${formatCurrency(totals.impliedHourly * (totals.otWeeklyMultiplier - 1))}/hr</td>
+                        <td class="font-mono">${formatCurrency(weeklyPremium)}</td>
                     </tr>
                 `);
             }
@@ -1281,7 +1327,7 @@ function updateDetailSheet(totals) {
 
     // Update summary section based on pay type
     if (totals.payType === 'daily') {
-        if (totals.enableOT) {
+        if (totals.enableOT && totals.dailyOT) {
             document.getElementById('sumLaborLabel').textContent = 'Regular Work Days';
             document.getElementById('sumLaborValue').textContent =
                 `${totals.regDays} x $${formatCurrency(totals.dayRate)} = $${formatCurrency(totals.regDays * totals.dayRate)}`;
