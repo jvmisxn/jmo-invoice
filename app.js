@@ -209,6 +209,55 @@ function showToast(message, type = 'success') {
     }, 3000);
 }
 
+// ========== CUSTOM MODAL DIALOGS ==========
+function showConfirm(message, onConfirm) {
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay';
+    const modal = document.createElement('div');
+    modal.className = 'modal';
+    modal.innerHTML = `
+        <div class="modal-body">${escapeHtml(message)}</div>
+        <div class="modal-actions">
+            <button class="btn btn-secondary modal-cancel">Cancel</button>
+            <button class="btn btn-primary modal-ok">Confirm</button>
+        </div>
+    `;
+    overlay.appendChild(modal);
+    document.body.appendChild(overlay);
+    const cancel = () => { overlay.remove(); };
+    const ok = () => { overlay.remove(); onConfirm(); };
+    modal.querySelector('.modal-cancel').addEventListener('click', cancel);
+    modal.querySelector('.modal-ok').addEventListener('click', ok);
+    overlay.addEventListener('click', e => { if (e.target === overlay) cancel(); });
+    modal.querySelector('.modal-ok').focus();
+}
+
+function showPrompt(message, defaultValue, onSubmit) {
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay';
+    const modal = document.createElement('div');
+    modal.className = 'modal';
+    modal.innerHTML = `
+        <div class="modal-body">${escapeHtml(message)}</div>
+        <input class="modal-input" type="text" value="${escapeAttr(defaultValue || '')}">
+        <div class="modal-actions">
+            <button class="btn btn-secondary modal-cancel">Cancel</button>
+            <button class="btn btn-primary modal-ok">Save</button>
+        </div>
+    `;
+    overlay.appendChild(modal);
+    document.body.appendChild(overlay);
+    const input = modal.querySelector('.modal-input');
+    input.focus();
+    input.select();
+    const cancel = () => { overlay.remove(); };
+    const ok = () => { const val = input.value; overlay.remove(); if (val && val.trim()) onSubmit(val.trim()); };
+    modal.querySelector('.modal-cancel').addEventListener('click', cancel);
+    modal.querySelector('.modal-ok').addEventListener('click', ok);
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') ok(); if (e.key === 'Escape') cancel(); });
+    overlay.addEventListener('click', e => { if (e.target === overlay) cancel(); });
+}
+
 // ========== PAY TYPE & RATES ==========
 function getPayType() {
     return document.getElementById('payType')?.value || 'daily';
@@ -450,10 +499,21 @@ function generateDateRange() {
 }
 
 function removeDailyEntry(id) {
-    saveDailyEntriesFromDOM();
-    dailyEntries = dailyEntries.filter(e => e.id !== id);
-    renderDailyEntries();
-    updateLiveTotals();
+    const card = document.querySelector(`.entry-card[data-id="${id}"]`);
+    if (card) {
+        card.classList.add('removing');
+        setTimeout(() => {
+            saveDailyEntriesFromDOM();
+            dailyEntries = dailyEntries.filter(e => e.id !== id);
+            renderDailyEntries();
+            updateLiveTotals();
+        }, 150);
+    } else {
+        saveDailyEntriesFromDOM();
+        dailyEntries = dailyEntries.filter(e => e.id !== id);
+        renderDailyEntries();
+        updateLiveTotals();
+    }
 }
 
 function toggleEntryCollapse(id) {
@@ -608,10 +668,21 @@ function addExpenseEntry() {
 }
 
 function removeExpenseEntry(id) {
-    saveExpenseEntriesFromDOM();
-    expenseEntries = expenseEntries.filter(e => e.id !== id);
-    renderExpenseEntries();
-    updateLiveTotals();
+    const card = document.querySelector(`.expense-card[data-id="${id}"]`);
+    if (card) {
+        card.classList.add('removing');
+        setTimeout(() => {
+            saveExpenseEntriesFromDOM();
+            expenseEntries = expenseEntries.filter(e => e.id !== id);
+            renderExpenseEntries();
+            updateLiveTotals();
+        }, 150);
+    } else {
+        saveExpenseEntriesFromDOM();
+        expenseEntries = expenseEntries.filter(e => e.id !== id);
+        renderExpenseEntries();
+        updateLiveTotals();
+    }
 }
 
 function saveExpenseEntriesFromDOM() {
@@ -1728,9 +1799,21 @@ const debouncedPreview = debounce(() => {
 let _clearSnapshot = null;
 
 function autoSave() {
+    const indicator = document.getElementById('autosaveIndicator');
+    if (indicator) {
+        indicator.classList.add('saving');
+        indicator.textContent = '';
+        indicator.innerHTML = '<span class="autosave-dot"></span> Saving...';
+    }
     saveDailyEntriesFromDOM();
     saveExpenseEntriesFromDOM();
     localStorage.setItem('invoice-autosave', JSON.stringify(collectFormData()));
+    setTimeout(() => {
+        if (indicator) {
+            indicator.classList.remove('saving');
+            indicator.innerHTML = '<span class="autosave-dot"></span> Saved';
+        }
+    }, 800);
 }
 
 function loadAutoSave() {
@@ -1886,12 +1969,12 @@ function saveProfile() {
     const contractorName = document.getElementById('contractorName').value.trim();
     const currentSelection = document.getElementById('profileSelector')?.value || '';
     const defaultName = currentSelection || contractorName || '';
-    const name = prompt('Profile name:', defaultName);
-    if (!name || !name.trim()) {
-        showToast('Profile name is required', 'error');
-        return;
-    }
-    const trimmed = name.trim();
+    showPrompt('Profile name:', defaultName, (trimmed) => {
+        _saveProfileWithName(trimmed);
+    });
+}
+
+function _saveProfileWithName(trimmed) {
     const profiles = getProfiles();
     profiles[trimmed] = {
         contractor: {
@@ -1975,12 +2058,13 @@ function deleteProfile() {
         showToast('Select a profile to delete', 'error');
         return;
     }
-    if (!confirm(`Delete profile "${name}"?`)) return;
-    const profiles = getProfiles();
-    delete profiles[name];
-    saveProfiles(profiles);
-    refreshProfileDropdown();
-    showToast(`Profile "${name}" deleted`);
+    showConfirm(`Delete profile "${name}"?`, () => {
+        const profiles = getProfiles();
+        delete profiles[name];
+        saveProfiles(profiles);
+        refreshProfileDropdown();
+        showToast(`Profile "${name}" deleted`);
+    });
 }
 
 // ========== INVOICE NUMBER LOG & AUTO-INCREMENT ==========
@@ -2289,8 +2373,10 @@ async function exportPDF() {
 
 // ========== CLEAR FORM WITH UNDO ==========
 function clearForm() {
-    if (!confirm('Clear all invoice data? Press Ctrl+Z to undo.')) return;
+    showConfirm('Clear all invoice data? You can press Ctrl+Z to undo.', _doClearForm);
+}
 
+function _doClearForm() {
     // Save snapshot for undo
     saveDailyEntriesFromDOM();
     _clearSnapshot = collectFormData();
